@@ -33,17 +33,26 @@ Hai phần dùng cùng quy ước trong [tài liệu thực nghiệm](docs/LABWO
 
 ## Cài đặt và cấu trúc thư mục
 
-Từ thư mục gốc của repo, chạy lệnh sau trong môi trường Python của bạn.
+Nhóm dùng Python 3.13.7. Trên Windows, mở PowerShell ở thư mục gốc của repo và chạy các lệnh sau để tạo môi trường riêng cho Lab 4.
 
-```bash
-python -m pip install -r requirements.txt
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m jupyterlab
 ```
+
+Trên macOS hoặc Linux, tạo môi trường bằng `python3.13 -m venv .venv` và thay `.\.venv\Scripts\python.exe` bằng `.venv/bin/python` trong các lệnh còn lại.
+
+Lệnh kiểm tra tự chạy [notebook môi trường](notebooks/00_environment.ipynb) trong một kernel mới. Có thể mở lại notebook trong JupyterLab để xem phiên bản thư viện và thông số thí nghiệm. Cả hai phần lấy seed, tỷ lệ chia tập, mã UCI và quy ước xuất CSV từ [src/config.py](src/config.py).
 
 | Thư mục | Nội dung |
 | --- | --- |
 | `docs/` | Đề PDF và yêu cầu của bài |
 | `src/` | Mã xử lý dữ liệu, huấn luyện và đánh giá |
 | `notebooks/` | Notebook phân tích và trình bày kết quả |
+| `tests/` | Kiểm tra tự động |
 | `outputs/tables/` | Chỉ số chia tập và các bảng CSV |
 | `outputs/figures/` | Hình cây và biểu đồ cho báo cáo |
 | `report/` | Báo cáo chung của nhóm |
