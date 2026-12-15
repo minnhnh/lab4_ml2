@@ -1,0 +1,7 @@
+row_id,dataset,group,label
+63,spambase,62,1
+3108,spambase,62,0
+148,spambase,135,1
+1985,spambase,135,0
+478,spambase,436,1
+3213,spambase,436,0

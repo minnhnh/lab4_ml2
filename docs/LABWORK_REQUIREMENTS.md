@@ -35,7 +35,9 @@ Nhóm dùng hai file CSV do UCI cung cấp cho [Spambase, ID 94](https://doi.org
 
 Giữ mã dòng gốc trước khi xử lý. Kiểm tra các dòng trùng đặc trưng, kể cả khi khác nhãn, để tránh đưa cùng một mẫu vào cả train và test. Dùng seed 42 khi chia tập và lưu kết quả vào `outputs/tables/data_split_indices.csv` với các cột `dataset`, `row_id`, `split`. Mã dòng bắt đầu từ 0 trong từng bộ dữ liệu. Cột `split` nhận giá trị `train` hoặc `test`.
 
-Mọi bước tiền xử lý cần học tham số chỉ được fit trên train. Nếu thử nhiều cấu hình, chọn cấu hình bằng dữ liệu train trước khi đánh giá trên test.
+Nhóm chia theo các tổ hợp đặc trưng giống nhau, kể cả khi nhãn khác nhau. Với mỗi bộ dữ liệu, `StratifiedGroupKFold` tạo 5 phần với `shuffle=True` và seed 42. Phần đầu tiên có số dòng bằng 20% tổng số mẫu làm tròn lên được giữ làm test. Bốn phần còn lại hợp thành train. Tiêu chí chọn phần test chỉ dựa trên số dòng. Các bản ghi lặp vẫn đóng góp theo số lần xuất hiện trong dữ liệu gốc.
+
+Mọi bước tiền xử lý cần học tham số chỉ được fit trên train. Nếu thử nhiều cấu hình, tạo lại các fold bên trong tập train, giữ trọn từng nhóm ở mỗi lần chia. Mã dòng, mã nhóm, nhãn và cột chỉ định tập đều nằm ngoài ma trận đặc trưng.
 
 Hai phần lưu kết quả ở `outputs/tables/dt_metrics.csv` và `outputs/tables/rf_metrics.csv`. Dùng tên bộ dữ liệu `spambase` và `dry_bean`, tên mô hình `DT` và `RF`. Mỗi file có hai dòng dữ liệu theo cùng thứ tự cột.
 

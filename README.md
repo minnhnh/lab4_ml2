@@ -45,6 +45,25 @@ X, y = load_dataset("spambase")  # hoặc "dry_bean"
 
 `X` chỉ chứa đặc trưng. `y` giữ nhãn gốc từ cột `Class`. Cả hai dùng chung index `row_id` bắt đầu từ 0. Khi lọc dữ liệu, giữ lại index này để đối chiếu với file chia tập.
 
+## Chia tập và phân tích dữ liệu
+
+Hoàng Anh dùng hàm này để lấy đúng tập của nhóm cho phần Random Forest nhé. Đổi tên bộ dữ liệu thành `"dry_bean"` để chạy bộ còn lại.
+
+```python
+from src.splits import load_split
+
+X_train, X_test, y_train, y_test = load_split("spambase")
+```
+
+| Bộ dữ liệu | Train | Test | Nhóm có nhãn mâu thuẫn | Nhóm xuất hiện ở cả hai tập |
+| --- | ---: | ---: | ---: | ---: |
+| Spambase | 3.680 | 921 | 3 | 0 |
+| Dry Bean | 10.888 | 2.723 | 0 | 0 |
+
+Mỗi nhóm gồm các dòng giống hệt nhau trên tất cả các cột đầu vào. Mình giữ nguyên nhãn và để cả nhóm ở cùng một phía khi chia tập. Khi dùng cross-validation, truyền `feature_groups(X_train)` từ `src.splits` vào `StratifiedGroupKFold` để giữ quy tắc này ở từng fold.
+
+Từ thư mục gốc, chạy `python -m src.splits` để kiểm tra hoặc tái tạo file chia tập. Chạy `python -m src.eda` để xuất bảng và hình. Phần [EDA](notebooks/01_eda.ipynb) có diễn giải chi tiết về [chất lượng dữ liệu](outputs/tables/data_quality_summary.csv), [phân bố lớp](outputs/figures/class_distribution.png) và đặc trưng trên tập train của [Spambase](outputs/figures/spambase_train_features.png) và [Dry Bean](outputs/figures/dry_bean_train_features.png).
+
 ## Cài đặt và cấu trúc thư mục
 
 Nhóm dùng Python 3.13.7. Trên Windows, mở PowerShell ở thư mục gốc của repo và chạy các lệnh sau để tạo môi trường riêng cho Lab 4.

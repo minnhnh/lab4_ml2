@@ -1,0 +1,3 @@
+dataset,rows,features,missing_cells,infinite_cells,invalid_domain_rows,constant_features,unique_vectors,repeated_groups,extra_feature_rows,extra_complete_rows,conflicting_groups,conflicting_rows,train,test
+spambase,4601,57,0,0,0,0,4207,183,394,391,3,6,3680,921
+dry_bean,13611,16,0,0,0,0,13543,68,68,68,0,0,10888,2723
