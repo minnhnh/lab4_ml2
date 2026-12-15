@@ -31,6 +31,20 @@ Hoàng Anh ghép kết quả của rừng với kết quả cây đơn vào cùn
 
 Hai phần dùng cùng quy ước trong [tài liệu thực nghiệm](docs/LABWORK_REQUIREMENTS.md#dữ-liệu-và-kết-quả-dùng-chung). Mình lưu cách chia tập ở `outputs/tables/data_split_indices.csv`. Hoàng Anh đọc lại file này để hai mô hình được chấm trên cùng từng mẫu. Khi ghép báo cáo, cả hai cùng đối chiếu số liệu với các bảng và hình đã xuất.
 
+## Đọc dữ liệu
+
+Sau khi cài thư viện, chạy `python -m src.datasets` từ thư mục gốc bằng Python trong môi trường của nhóm. Trên Windows có thể dùng trực tiếp `.\.venv\Scripts\python.exe -m src.datasets`.
+
+Lần đầu, chương trình tải hai CSV của UCI vào `data/raw/` trên máy và xuất [bảng tổng quan](outputs/tables/dataset_overview.csv). Những lần sau, chương trình đọc lại file đã lưu và kiểm tra SHA-256 để đảm bảo cả nhóm dùng đúng bản dữ liệu, kể cả thứ tự dòng. Nếu mã kiểm tra khác, cần đối chiếu lại file với nguồn trước khi dùng các chỉ số chia tập.
+
+```python
+from src.datasets import load_dataset
+
+X, y = load_dataset("spambase")  # hoặc "dry_bean"
+```
+
+`X` chỉ chứa đặc trưng. `y` giữ nhãn gốc từ cột `Class`. Cả hai dùng chung index `row_id` bắt đầu từ 0. Khi lọc dữ liệu, giữ lại index này để đối chiếu với file chia tập.
+
 ## Cài đặt và cấu trúc thư mục
 
 Nhóm dùng Python 3.13.7. Trên Windows, mở PowerShell ở thư mục gốc của repo và chạy các lệnh sau để tạo môi trường riêng cho Lab 4.

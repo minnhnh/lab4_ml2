@@ -31,7 +31,7 @@ Phần thảo luận cần giải thích ưu điểm và hạn chế của RF so
 
 ## Dữ liệu và kết quả dùng chung
 
-Đây là quy ước triển khai của nhóm. Dữ liệu lấy từ UCI qua `ucimlrepo`, với [Spambase, ID 94](https://doi.org/10.24432/C53G6X) và [Dry Bean, ID 602](https://doi.org/10.24432/C50S4B). Trong tệp gốc `spambase.data`, cột cuối là nhãn, 1 là spam và 0 là email thường. Nhãn của Dry Bean nằm ở cột `Class`. Chỉ dùng các cột đặc trưng làm đầu vào.
+Nhóm dùng hai file CSV do UCI cung cấp cho [Spambase, ID 94](https://doi.org/10.24432/C53G6X) và [Dry Bean, ID 602](https://doi.org/10.24432/C50S4B). Các cột, kiểu dữ liệu, thứ tự dòng và nhãn đã được đối chiếu với `ucimlrepo`. Trong cả hai CSV, cột `Class` là nhãn. Với Spambase, 1 là spam và 0 là email thường. Với Dry Bean, nhãn là tên giống đậu. Chỉ dùng các cột đặc trưng làm đầu vào.
 
 Giữ mã dòng gốc trước khi xử lý. Kiểm tra các dòng trùng đặc trưng, kể cả khi khác nhãn, để tránh đưa cùng một mẫu vào cả train và test. Dùng seed 42 khi chia tập và lưu kết quả vào `outputs/tables/data_split_indices.csv` với các cột `dataset`, `row_id`, `split`. Mã dòng bắt đầu từ 0 trong từng bộ dữ liệu. Cột `split` nhận giá trị `train` hoặc `test`.
 
