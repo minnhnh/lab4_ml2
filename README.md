@@ -1,4 +1,4 @@
-# Labwork 4 – Classification II
+# Labwork 4 - Classification II
 
 **Machine Learning and Data Mining II** · [Đề bài gốc](docs/TD-Classification-II.pdf) · [Yêu cầu thực nghiệm](docs/LABWORK_REQUIREMENTS.md)
 
@@ -15,13 +15,13 @@ Với Spambase, ngoài tổng số lỗi, mình sẽ xem có bao nhiêu email th
 
 ## Chia việc
 
-### Nguyễn Hoàng Minh — Dữ liệu chung và Decision Tree
+### Nguyễn Hoàng Minh - Dữ liệu chung và Decision Tree
 
 Mình phụ trách đọc dữ liệu, kiểm tra đặc trưng, phân bố lớp, giá trị thiếu và các mẫu trùng. Mỗi bộ mình chia train/test một lần theo tỷ lệ 80/20 rồi lưu lại chỉ số từng dòng để Hoàng Anh dùng luôn cho phần Random Forest. Mình cũng phụ trách phần tiền xử lý chung và kiểm tra data leakage.
 
 Với Decision Tree, mình chạy trên cả hai bộ, lưu kết quả, vẽ cây và giải thích một vài nhánh tiêu biểu. Phần mô tả dữ liệu, cách chia tập và kết quả của cây đơn trong báo cáo mình viết.
 
-### Nguyễn Hoàng Anh — Random Forest và so sánh hai mô hình
+### Nguyễn Hoàng Anh - Random Forest và so sánh hai mô hình
 
 Hoàng Anh dùng lại đúng các dòng train/test và cách xử lý dữ liệu ở phần trên nhé. Mỗi bộ chạy một Random Forest gồm 100 cây, lấy mẫu có hoàn lại từ tập train và chọn ngẫu nhiên một nhóm đặc trưng ở mỗi nút chia. Phần bỏ phiếu lấy nhãn dự đoán của từng cây để đếm trực tiếp.
 

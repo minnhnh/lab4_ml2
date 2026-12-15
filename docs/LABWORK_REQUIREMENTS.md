@@ -1,6 +1,6 @@
-# Classification II – Yêu cầu thực nghiệm
+# Classification II - Yêu cầu thực nghiệm
 
-[Đề gốc, trang 1–2](TD-Classification-II.pdf) áp dụng cho từng bộ dữ liệu. Mỗi bộ cho hai kết quả chính, một của Decision Tree (DT) và một của Random Forest (RF).
+[Đề gốc, trang 1-2](TD-Classification-II.pdf) áp dụng cho từng bộ dữ liệu. Mỗi bộ cho hai kết quả chính, một của Decision Tree (DT) và một của Random Forest (RF).
 
 ## Decision Tree
 
