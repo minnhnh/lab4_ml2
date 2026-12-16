@@ -11,20 +11,24 @@ from .config import RANDOM_STATE, TABLES_DIR, UCI_IDS
 from .validation import load_training_cv
 
 
-def baseline_tree():
+def baseline_tree(*, max_depth=None):
     return DecisionTreeClassifier(
-        criterion="gini", max_depth=None, min_samples_split=2,
+        criterion="gini", max_depth=max_depth, min_samples_split=2,
         min_samples_leaf=1, random_state=RANDOM_STATE,
     )
 
 
 def evaluate(name):
-    X, y, cv = load_training_cv(name)
+    return evaluate_tree(name, *load_training_cv(name))
+
+
+def evaluate_tree(name, X, y, cv, *, max_depth=None):
+    """Use identical training folds and scoring for the baseline and depth sweep."""
     truth = y.to_numpy()
     oof = np.empty_like(truth)
     fold_scores = []
     for fold, (fit, valid) in enumerate(cv, 1):
-        model = baseline_tree().fit(X.iloc[fit], y.iloc[fit])
+        model = baseline_tree(max_depth=max_depth).fit(X.iloc[fit], y.iloc[fit])
         oof[valid] = model.predict(X.iloc[valid])
         errors = int(np.count_nonzero(oof[valid] != truth[valid]))
         fold_scores.append({
@@ -35,7 +39,7 @@ def evaluate(name):
         })
 
     # Time only the fit on all training rows, separately from the five CV fits.
-    tree = baseline_tree()
+    tree = baseline_tree(max_depth=max_depth)
     start = perf_counter()
     tree.fit(X, y)
     seconds = perf_counter() - start

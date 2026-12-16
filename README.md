@@ -93,6 +93,29 @@ Trên Spambase, cả hai lỗi của cây khi học trên toàn bộ tập train
 
 [Kết quả tổng hợp](outputs/tables/dt_baseline.csv) · [Từng fold](outputs/tables/dt_baseline_folds.csv) · [Từng lớp](outputs/tables/dt_baseline_classes.csv)
 
+## Độ sâu của Decision Tree
+
+Chạy `python -m src.dt_depth` để so sánh 9 mức `max_depth` trên cùng 5 fold đã lưu. Mình giữ nguyên Gini, seed 42 và các tham số khác của cây ban đầu. Đường xanh đậm nét đứt là accuracy của cây học trên toàn bộ tập train. Đường xanh lá gộp các dự đoán validation của 5 fold. Các vạch đứng thể hiện khoảng từ accuracy thấp nhất đến cao nhất giữa các fold.
+
+![Accuracy theo giới hạn độ sâu của cây](outputs/figures/dt_depth.png)
+
+| Bộ dữ liệu | Giới hạn độ sâu | Số lá | Accuracy train | Accuracy validation | Số lỗi validation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Spambase | 7 | 48 | 94,27% | 90,73% | 341 |
+| Spambase | 10 | 96 | 96,71% | 91,11% | 327 |
+| Spambase | Không giới hạn | 231 | 99,95% | 89,89% | 372 |
+| Dry Bean | 7 | 97 | 92,43% | 90,33% | 1.053 |
+| Dry Bean | 10 | 304 | 96,22% | 90,36% | 1.050 |
+| Dry Bean | Không giới hạn | 711 | 100,00% | 89,27% | 1.168 |
+
+Ở độ sâu 2, cây chỉ có 4 lá nên không thể dự đoán đủ 7 giống đậu. Accuracy trên train và validation đều dưới 66%. Tăng giới hạn lên 7 giúp accuracy validation của Dry Bean vượt 90%. Từ 7 lên 10, cây thêm 207 lá nhưng chỉ giảm 3 lỗi trong 10.888 dự đoán. Cây sâu 7 còn có ít lỗi hơn ở 3 trong 5 fold.
+
+Với Spambase, giới hạn 10 giảm 45 lỗi so với cây không giới hạn. Mức cải thiện khác nhau giữa các fold. Ở fold đầu, cây sâu 10 sai thêm 3 email, còn ở fold 3 và 4, mỗi fold giảm 18 lỗi.
+
+Ở cả hai bộ, từ 10 lên 15, accuracy train tăng trong khi số lỗi validation tăng. Dấu hiệu học quá khớp này là lý do để giữ cả mức 7 và 10 khi so sánh các cách giới hạn cây. Tập test vẫn dành cho lần đánh giá cuối.
+
+[Toàn bộ 9 mức độ sâu](outputs/tables/dt_depth.csv) · [Kết quả từng fold](outputs/tables/dt_depth_folds.csv)
+
 ## Cài đặt và cấu trúc thư mục
 
 Nhóm dùng Python 3.13.7. Trên Windows, mở PowerShell ở thư mục gốc của repo và chạy các lệnh sau để tạo môi trường riêng cho Lab 4.
