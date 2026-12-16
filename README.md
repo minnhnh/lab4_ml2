@@ -116,6 +116,29 @@ Với Spambase, giới hạn 10 giảm 45 lỗi so với cây không giới hạ
 
 [Toàn bộ 9 mức độ sâu](outputs/tables/dt_depth.csv) · [Kết quả từng fold](outputs/tables/dt_depth_folds.csv)
 
+## So sánh Gini và Entropy
+
+Chạy `python -m src.dt_criterion` để thử cả hai tiêu chí chia nút ở từng mức `max_depth` trên cùng 5 fold của tập train. Trong hình, mỗi thanh biểu diễn accuracy validation của Entropy trừ đi accuracy của Gini, tính theo điểm phần trăm. Thanh bên phải mốc 0 nghiêng về Entropy, bên trái nghiêng về Gini.
+
+![Chênh lệch accuracy giữa Entropy và Gini theo độ sâu](outputs/figures/dt_criterion.png)
+
+Khi cùng giới hạn độ sâu ở 10, đổi từ Gini sang Entropy giúp giảm 35 lỗi trên Spambase nhưng lại tăng 20 lỗi trên Dry Bean. Nếu cho phép mỗi tiêu chí dùng mức độ sâu có ít lỗi validation nhất trong 9 mức đã thử, kết quả như sau.
+
+| Bộ dữ liệu | Tiêu chí | Độ sâu tối đa | Số lỗi validation | Accuracy validation | Macro F1 | Số lá | Thời gian fit trung vị |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Spambase | Gini | 10 | 327 | 91,11% | 0,9060 | 96 | 99 ms |
+| Spambase | Entropy | 20 | 280 | 92,39% | 0,9203 | 200 | 118 ms |
+| Dry Bean | Gini | 10 | 1.050 | 90,36% | 0,9168 | 304 | 443 ms |
+| Dry Bean | Entropy | 7 | 1.031 | 90,53% | 0,9162 | 97 | 650 ms |
+
+Trên Spambase, trong số 47 lỗi giảm được, 35 lỗi đã giảm ngay khi đổi tiêu chí ở độ sâu 10. Tăng giới hạn của cây Entropy từ 10 lên 20 chỉ giảm thêm 12 lỗi, trong khi số lá tăng từ 116 lên 200.
+
+Với Dry Bean, cây Entropy sâu 7 ít hơn 19 lỗi và có chưa đến một phần ba số lá của cây Gini sâu 10. Tuy vậy, nếu tính F1 cho từng giống đậu rồi lấy trung bình, Gini nhỉnh hơn 0,0006. Hai cách đánh giá cho thứ tự khác nhau vì mỗi giống đậu có trọng số bằng nhau trong Macro F1, còn accuracy tính theo từng hạt.
+
+Số lá và thời gian fit lấy từ cây học trên toàn bộ tập train. Mình đo riêng 6 lần fit cho mỗi cấu hình, luân phiên tiêu chí chạy trước. Thời gian trong bảng chỉ phản ánh các lần đo trên máy chạy thí nghiệm.
+
+[Kết quả 36 cấu hình](outputs/tables/dt_criterion.csv) · [Kết quả từng fold](outputs/tables/dt_criterion_folds.csv) · [Thời gian từng lần fit](outputs/tables/dt_criterion_timings.csv)
+
 ## Cài đặt và cấu trúc thư mục
 
 Nhóm dùng Python 3.13.7. Trên Windows, mở PowerShell ở thư mục gốc của repo và chạy các lệnh sau để tạo môi trường riêng cho Lab 4.
