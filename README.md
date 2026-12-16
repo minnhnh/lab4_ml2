@@ -60,9 +60,38 @@ X_train, X_test, y_train, y_test = load_split("spambase")
 | Spambase | 3.680 | 921 | 3 | 0 |
 | Dry Bean | 10.888 | 2.723 | 0 | 0 |
 
-Mỗi nhóm gồm các dòng giống hệt nhau trên tất cả các cột đầu vào. Mình giữ nguyên nhãn và để cả nhóm ở cùng một phía khi chia tập. Khi dùng cross-validation, truyền `feature_groups(X_train)` từ `src.splits` vào `StratifiedGroupKFold` để giữ quy tắc này ở từng fold.
+Mỗi nhóm gồm các dòng giống hệt nhau trên tất cả các cột đầu vào. Mình giữ nguyên nhãn và để cả nhóm ở cùng một phía khi chia tập. Hai bộ đều có đặc trưng số, đủ dữ liệu và không có giá trị vô hạn. Cả DT và RF dùng trực tiếp các đặc trưng này, giữ nguyên đơn vị và thứ tự cột.
 
 Từ thư mục gốc, chạy `python -m src.splits` để kiểm tra hoặc tái tạo file chia tập. Chạy `python -m src.eda` để xuất bảng và hình. Phần [EDA](notebooks/01_eda.ipynb) có diễn giải chi tiết về [chất lượng dữ liệu](outputs/tables/data_quality_summary.csv), [phân bố lớp](outputs/figures/class_distribution.png) và đặc trưng trên tập train của [Spambase](outputs/figures/spambase_train_features.png) và [Dry Bean](outputs/figures/dry_bean_train_features.png).
+
+## Dùng chung 5 fold trên tập train
+
+Khi so sánh các cấu hình, Hoàng Anh dùng lại các fold đã lưu để các mô hình được đánh giá trên cùng từng dòng nhé.
+
+```python
+from src.validation import load_training_cv
+
+X_train, y_train, cv = load_training_cv("spambase")
+```
+
+Có thể truyền `cv=cv` vào hàm cross-validation của scikit-learn. Nếu tự lặp qua từng cặp chỉ số trong `cv`, dùng `.iloc` trên đúng thứ tự dòng vừa nhận. File [train_cv_folds.csv](outputs/tables/train_cv_folds.csv) lưu mã dòng gốc và số fold mà dòng đó được dùng để validation.
+
+Chạy `python -m src.validation` để kiểm tra lại cách chia. Với seed 42, nếu chỉ phân tầng theo lớp thì có 408 dòng validation của Spambase và 88 dòng của Dry Bean trùng đặc trưng với phần dùng để huấn luyện trong cùng lượt. Khi giữ nguyên nhóm, số dòng trùng về 0 ở cả 10 lượt. [Bảng đối chiếu theo fold](outputs/tables/cv_overlap.csv) chỉ dùng để kiểm tra trùng mẫu.
+
+## Decision Tree ban đầu
+
+Chạy `python -m src.dt_baseline` từ thư mục gốc. Cây dùng Gini, không giới hạn độ sâu, tối thiểu 2 mẫu để tách nút và 1 mẫu ở mỗi lá. Seed của cây là 42.
+
+| Bộ dữ liệu | Accuracy trên train | Số lỗi validation | Accuracy qua 5 fold | Macro F1 qua 5 fold | Độ sâu | Số lá |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Spambase | 99,95% | 372/3.680 | 89,89% | 0,8942 | 32 | 231 |
+| Dry Bean | 100,00% | 1.168/10.888 | 89,27% | 0,9076 | 25 | 711 |
+
+Mỗi dòng train nhận một dự đoán từ cây học trên bốn fold còn lại. Accuracy và macro F1 qua 5 fold được tính trên toàn bộ các dự đoán đó. Các số đo trên train, độ sâu, số lá và thời gian fit lấy từ cây học trên toàn bộ tập train. Kết quả chưa bao gồm tập test.
+
+Trên Spambase, cả hai lỗi của cây khi học trên toàn bộ tập train đều thuộc hai cặp có cùng đầu vào nhưng khác nhãn. Với Dry Bean, cây dự đoán đúng toàn bộ tập train nhưng sai hơn 10% khi kiểm định. Trong các lượt validation, BOMBAY có ít mẫu nhất nhưng cây nhận đúng 417/418 mẫu. SIRA có recall thấp nhất, đạt 81,31%.
+
+[Kết quả tổng hợp](outputs/tables/dt_baseline.csv) · [Từng fold](outputs/tables/dt_baseline_folds.csv) · [Từng lớp](outputs/tables/dt_baseline_classes.csv)
 
 ## Cài đặt và cấu trúc thư mục
 

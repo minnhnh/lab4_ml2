@@ -2,6 +2,7 @@
 
 from math import ceil
 
+import numpy as np
 import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
 
@@ -42,6 +43,11 @@ def make_split(X, y):
 def load_split(name):
     """Read the shared assignments and return X_train, X_test, y_train, y_test."""
     X, y = load_dataset(name)
+    # Both tree models use the original numeric columns, without fitted transforms.
+    if {"Class", "row_id", "dataset", "split", "group", "fold"}.intersection(X.columns):
+        raise ValueError("Target or assignment metadata in the feature matrix")
+    if not np.isfinite(X.to_numpy()).all() or y.isna().any():
+        raise ValueError("Unexpected missing or non-finite data. Repeat the input audit.")
     table = pd.read_csv(SPLIT_PATH)
     split = table.loc[table.dataset == name].set_index("row_id")["split"]
     validate_split(X, y, split)
