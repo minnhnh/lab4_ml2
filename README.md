@@ -165,6 +165,23 @@ Với Dry Bean, cây Gini 48 lá ở `ccp_alpha = 0.0006` có ít lỗi nhất, 
 
 [Hai cấu hình đã chọn](outputs/tables/dt_selected.csv) · [Toàn bộ kết quả](outputs/tables/dt_pruning.csv) · [Chi tiết từng fold](outputs/tables/dt_pruning_folds.csv)
 
+## Kết quả Decision Tree trên tập test
+
+Chạy `python -m src.dt_final` để đọc lại hai cấu hình đã chốt, huấn luyện từng cây trên toàn bộ tập train và dự đoán trên tập test tương ứng. Trước khi dự đoán, chương trình đối chiếu mã dòng train với 5 fold đã lưu, sau đó kiểm tra số lỗi train, độ sâu, số nút và số lá của cây vừa huấn luyện. Mình giữ nguyên các tham số đã chọn qua validation.
+
+| Bộ dữ liệu | Đúng / tổng | Số lỗi | Accuracy train | Accuracy test | Error rate test | Macro F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Spambase | 840 / 921 | 81 | 94,73% | 91,21% | 8,79% | 0,9061 |
+| Dry Bean | 2.491 / 2.723 | 232 | 92,36% | 91,48% | 8,52% | 0,9279 |
+
+Trên Spambase, 22 trong 558 email thường bị đánh dấu là spam. Ở chiều ngược lại, cây bỏ sót 59 trong 363 email spam. Như vậy, dù accuracy vượt 91%, cây chỉ phát hiện được 83,75% số email spam. Chênh lệch giữa accuracy train và test là 3,52 điểm phần trăm, lớn hơn mức 2,31 điểm khi đối chiếu với validation.
+
+Dry Bean có chênh lệch train và test nhỏ hơn, ở mức 0,88 điểm phần trăm. Riêng hai giống SIRA và DERMASON đã chiếm 109 trong 232 lỗi. Cây nhầm 65 hạt SIRA thành DERMASON và 44 hạt theo chiều ngược lại.
+
+Hoàng Anh dùng [dt_metrics.csv](outputs/tables/dt_metrics.csv) để ghép với kết quả Random Forest nhé. Hai cột thời gian tính bằng giây, đo riêng một lần huấn luyện và một lần dự đoán toàn bộ tập test, không tính thời gian đọc file hay chấm điểm. Để so thời gian, chạy cả hai mô hình trên cùng máy và tính cả bước bỏ phiếu của rừng.
+
+[Precision, recall và F1 theo lớp](outputs/tables/dt_test_classes.csv) · [Trung bình macro và chênh lệch train với test](outputs/tables/dt_test_macro.csv) · [Nhãn gốc và dự đoán theo mã dòng](outputs/tables/dt_test_predictions.csv)
+
 ## Cài đặt và cấu trúc thư mục
 
 Nhóm dùng Python 3.13.7. Trên Windows, mở PowerShell ở thư mục gốc của repo và chạy các lệnh sau để tạo môi trường riêng cho Lab 4.

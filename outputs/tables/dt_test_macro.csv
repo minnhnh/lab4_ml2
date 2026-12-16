@@ -1,0 +1,3 @@
+dataset,macro_precision,macro_recall,macro_f1,train_test_gap_pp
+spambase,0.9166778368,0.8990195207,0.9060933993,3.523049143
+dry_bean,0.9294583767,0.926651848,0.9279356747,0.8785745721
