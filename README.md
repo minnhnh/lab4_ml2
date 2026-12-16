@@ -182,6 +182,42 @@ Hoàng Anh dùng [dt_metrics.csv](outputs/tables/dt_metrics.csv) để ghép v�
 
 [Precision, recall và F1 theo lớp](outputs/tables/dt_test_classes.csv) · [Trung bình macro và chênh lệch train với test](outputs/tables/dt_test_macro.csv) · [Nhãn gốc và dự đoán theo mã dòng](outputs/tables/dt_test_predictions.csv)
 
+## Đọc cây và phân tích lỗi trên tập test
+
+Chạy `python -m src.dt_analysis` sau khi có bảng dự đoán. Chương trình dựng lại hai cây từ tập train và kiểm tra nhãn ở lá của từng dòng test với dự đoán đã lưu. Trong ma trận nhầm lẫn, đọc theo hàng để biết các mẫu thuộc cùng một lớp thực tế được dự đoán thành những lớp nào.
+
+| Bộ dữ liệu | Ma trận nhầm lẫn | Ba tầng đầu của cây |
+| --- | --- | --- |
+| Spambase | [921 email](outputs/figures/dt_spambase_confusion.png) | [Độ sâu 0 đến 2](outputs/figures/dt_spambase_tree.png) |
+| Dry Bean | [2.723 hạt đậu](outputs/figures/dt_dry_bean_confusion.png) | [Độ sâu 0 đến 2](outputs/figures/dt_dry_bean_tree.png) |
+
+### Spambase
+
+Email có `row_id = 14` là spam nhưng cây xếp vào nhóm thư thường. Hai đặc trưng `char_freq_$` và `word_freq_remove` đều bằng 0 nên mẫu đi qua hai nhánh trái đầu tiên. Đến nút 2, tần suất dấu chấm than là 0,357, vượt ngưỡng 0,191. Cây tiếp tục xét độ dài trung bình của chuỗi chữ in hoa, tần suất từ “free” rồi lại xét dấu chấm than với ngưỡng cao hơn là 0,5325.
+
+Đường đi kết thúc ở lá 52. Trong 23 email train ở lá này có 14 thư thường và 9 spam nên cây gán nhãn thư thường cho mọi email tới đây. Trên tập test, tỷ lệ lại đảo chiều với 9 spam trong 13 email. Riêng lá này đã bỏ sót 9 trong tổng số 59 thư rác bị phân loại sai. Số mẫu ở lá còn ít nên khó suy rộng tỷ lệ đó cho các email khác.
+
+### Dry Bean
+
+Hạt SIRA có `row_id = 7467` đi qua nút 0 và nút 1 vì độ dài trục lớn là 265,19 và `ShapeFactor1` bằng 0,007544. Đến nút 11, chu vi 711,89 vượt ngưỡng 704,897. Ở nút 19, cây lại dùng chu vi để chia hai nhóm.
+
+| Điều kiện tại nút 19 | Lá | Lớp đông nhất trên train | Lỗi giữa SIRA và DERMASON trên test |
+| --- | ---: | --- | --- |
+| Chu vi tối đa 739,548 | 20 | DERMASON, 410/570 | 36 hạt SIRA bị xếp vào DERMASON |
+| Chu vi trên 739,548 | 21 | SIRA, 89/150 | 16 hạt DERMASON bị xếp vào SIRA |
+
+Hạt 7467 rơi vào lá 20. Cả hai lá đều chứa hạt của hai giống ngay từ lúc học, nên ngưỡng chu vi này vẫn để lại khá nhiều mẫu lẫn nhau. Riêng hai lá đã chiếm 52/109 lỗi giữa hai giống. Lá 20 còn nhận nhầm 2 hạt HOROZ và 1 hạt SEKER, nâng tổng số lỗi tại lá đó lên 39.
+
+### Đặc trưng được cây sử dụng
+
+![Tám đặc trưng đóng góp nhiều nhất vào mức giảm độ hỗn tạp của mỗi cây](outputs/figures/dt_importance.png)
+
+Trên Spambase, tần suất ký tự `$`, từ “remove” và ký tự `!` đóng góp 60,94% tổng mức giảm entropy có trọng số. Với Dry Bean, cây chia lần đầu theo độ dài trục lớn nhưng `ShapeFactor1` đứng đầu khi cộng mức giảm Gini trên toàn cây. Các tỷ lệ này mô tả cách cây chia tập train. Muốn biết cây sai ở đâu trên tập test thì cần đối chiếu với các mẫu ở từng lá.
+
+Để lần lại một lỗi, tìm `dataset` và `row_id` trong [danh sách dự đoán sai](outputs/tables/dt_errors.csv), rồi tra số `leaf` ở cột `node` của [bảng đầy đủ 176 nút](outputs/tables/dt_nodes.csv) trên cùng bộ dữ liệu. Các ngưỡng trong hình và cột `path` được làm tròn. Cột `threshold` lưu ngưỡng gốc.
+
+[Số lượng và tỷ lệ theo hàng](outputs/tables/dt_confusion.csv) · [Mức đóng góp của toàn bộ đặc trưng](outputs/tables/dt_importance.csv)
+
 ## Cài đặt và cấu trúc thư mục
 
 Nhóm dùng Python 3.13.7. Trên Windows, mở PowerShell ở thư mục gốc của repo và chạy các lệnh sau để tạo môi trường riêng cho Lab 4.
