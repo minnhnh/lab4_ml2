@@ -139,6 +139,32 @@ Số lá và thời gian fit lấy từ cây học trên toàn bộ tập train.
 
 [Kết quả 36 cấu hình](outputs/tables/dt_criterion.csv) · [Kết quả từng fold](outputs/tables/dt_criterion_folds.csv) · [Thời gian từng lần fit](outputs/tables/dt_criterion_timings.csv)
 
+## Cắt tỉa và chọn cây
+
+Chạy `python -m src.dt_pruning` để so sánh 78 cấu hình trên mỗi bộ dữ liệu. Với cả Gini và Entropy, mình giữ một cây không giới hạn làm mốc. Có hai cách giảm số nhánh.
+
+- Giới hạn cây ngay khi học bằng độ sâu tối đa, số mẫu tối thiểu để chia một nút hoặc số mẫu tối thiểu ở mỗi lá.
+- Cho cây phát triển rồi cắt các nhánh có mức giảm độ hỗn tạp nhỏ so với số lá phát sinh. Mình dùng 10 mức `ccp_alpha` cố định trước khi chạy 5 fold. Giá trị càng lớn thì mức phạt cho mỗi lá càng cao.
+
+Mình chọn cây theo quy tắc một sai số chuẩn. Trước hết, lấy accuracy trung bình cao nhất qua 5 fold trừ đi sai số chuẩn của chính cấu hình đó. Sai số chuẩn được ước tính bằng độ lệch chuẩn mẫu của 5 giá trị accuracy chia cho căn bậc hai của 5. Trong các cấu hình đạt ngưỡng, ưu tiên cây có ít lá nhất tính trung bình qua các fold. Nếu bằng nhau, xét tiếp accuracy trung bình rồi đến Macro F1 gộp.
+
+Bảng dưới so sánh ở cùng tiêu chí chia nút để thấy riêng ảnh hưởng của việc cắt tỉa. Số lá, độ sâu và accuracy train lấy từ cây học trên toàn bộ tập train. Accuracy validation và Macro F1 gộp các dự đoán ngoài fold của từng mẫu. Chênh lệch là accuracy train trừ accuracy validation, tính theo điểm phần trăm.
+
+| Dữ liệu và tiêu chí | ccp_alpha | Độ sâu | Số lá | Accuracy train | Accuracy validation | Chênh lệch | Macro F1 | Lỗi validation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Spambase, Entropy | 0 | 21 | 200 | 99,95% | 91,90% | 8,04 | 0,9154 | 298 |
+| Spambase, Entropy | 0,0024 | 13 | 49 | 94,73% | 92,42% | 2,31 | 0,9201 | 279 |
+| Dry Bean, Gini | 0 | 25 | 711 | 100,00% | 89,27% | 10,73 | 0,9076 | 1.168 |
+| Dry Bean, Gini | 0,0008 | 10 | 40 | 92,36% | 90,91% | 1,45 | 0,9198 | 990 |
+
+![Accuracy trên train và validation ở các mức cắt tỉa đã thử](outputs/figures/dt_pruning.png)
+
+Trên Spambase, cây Entropy còn 49 lá và sai ít hơn 19 email so với cây chưa cắt. Nếu cắt tiếp đến khi chỉ còn 16 lá, chênh lệch giữa train và validation nhỏ hơn nữa nhưng accuracy validation giảm từ 92,42% xuống 90,00%.
+
+Với Dry Bean, cây Gini 48 lá ở `ccp_alpha = 0.0006` có ít lỗi nhất, 958 lỗi và accuracy validation 91,20%. Mức tối thiểu theo quy tắc trên là 90,89%. Cây 40 lá đạt 90,91% nên vẫn được chọn dù sai thêm 32 hạt. Cả hai cấu hình đã chọn đều dùng `max_depth=None`, `min_samples_split=2`, `min_samples_leaf=1` và seed 42. Tập test chưa tham gia lựa chọn.
+
+[Hai cấu hình đã chọn](outputs/tables/dt_selected.csv) · [Toàn bộ kết quả](outputs/tables/dt_pruning.csv) · [Chi tiết từng fold](outputs/tables/dt_pruning_folds.csv)
+
 ## Cài đặt và cấu trúc thư mục
 
 Nhóm dùng Python 3.13.7. Trên Windows, mở PowerShell ở thư mục gốc của repo và chạy các lệnh sau để tạo môi trường riêng cho Lab 4.

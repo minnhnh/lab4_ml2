@@ -11,10 +11,11 @@ from .config import RANDOM_STATE, TABLES_DIR, UCI_IDS
 from .validation import load_training_cv
 
 
-def baseline_tree(*, max_depth=None, criterion="gini"):
+def baseline_tree(*, max_depth=None, criterion="gini", min_samples_split=2,
+                  min_samples_leaf=1, ccp_alpha=0.0):
     return DecisionTreeClassifier(
-        criterion=criterion, max_depth=max_depth, min_samples_split=2,
-        min_samples_leaf=1, random_state=RANDOM_STATE,
+        criterion=criterion, max_depth=max_depth, min_samples_split=min_samples_split,
+        min_samples_leaf=min_samples_leaf, ccp_alpha=ccp_alpha, random_state=RANDOM_STATE,
     )
 
 
@@ -22,13 +23,13 @@ def evaluate(name):
     return evaluate_tree(name, *load_training_cv(name))
 
 
-def evaluate_tree(name, X, y, cv, *, max_depth=None, criterion="gini"):
+def evaluate_tree(name, X, y, cv, *, include_complexity=False, **params):
     """Score a tree configuration on the shared training folds and full train set."""
     truth = y.to_numpy()
     oof = np.empty_like(truth)
     fold_scores = []
     for fold, (fit, valid) in enumerate(cv, 1):
-        model = baseline_tree(max_depth=max_depth, criterion=criterion).fit(X.iloc[fit], y.iloc[fit])
+        model = baseline_tree(**params).fit(X.iloc[fit], y.iloc[fit])
         oof[valid] = model.predict(X.iloc[valid])
         errors = int(np.count_nonzero(oof[valid] != truth[valid]))
         fold_scores.append({
@@ -37,9 +38,11 @@ def evaluate_tree(name, X, y, cv, *, max_depth=None, criterion="gini"):
             "validation_errors": errors, "validation_accuracy": 1 - errors / len(valid),
             "validation_macro_f1": f1_score(truth[valid], oof[valid], average="macro"),
         })
+        if include_complexity:
+            fold_scores[-1].update(leaves=model.get_n_leaves(), depth=model.get_depth())
 
     # Time only the fit on all training rows, separately from the five CV fits.
-    tree = baseline_tree(max_depth=max_depth, criterion=criterion)
+    tree = baseline_tree(**params)
     start = perf_counter()
     tree.fit(X, y)
     seconds = perf_counter() - start
