@@ -78,6 +78,17 @@ Có thể truyền `cv=cv` vào hàm cross-validation của scikit-learn. Nếu 
 
 Chạy `python -m src.validation` để kiểm tra lại cách chia. Với seed 42, nếu chỉ phân tầng theo lớp thì có 408 dòng validation của Spambase và 88 dòng của Dry Bean trùng đặc trưng với phần dùng để huấn luyện trong cùng lượt. Khi giữ nguyên nhóm, số dòng trùng về 0 ở cả 10 lượt. [Bảng đối chiếu theo fold](outputs/tables/cv_overlap.csv) chỉ dùng để kiểm tra trùng mẫu.
 
+## Chạy notebook Decision Tree
+
+Mở [02_decision_tree.ipynb](notebooks/02_decision_tree.ipynb) để xem từ lúc chia fold đến khi lần theo một email và một hạt đậu bị phân loại sai. Các bảng và hình đã được lưu trong notebook để đọc ngay trên GitHub.
+
+Trong JupyterLab, chọn **Restart Kernel and Run All Cells**. Lần đầu cần tải dữ liệu UCI nếu máy chưa có hai file CSV gốc. Có hai cách chạy tùy giá trị ở ô mã đầu tiên.
+
+- `REBUILD_CV = True` chạy lại 78 cấu hình trên mỗi bộ, đối chiếu 780 lượt validation và kiểm tra hai cấu hình đã chọn.
+- `REBUILD_CV = False` đọc kết quả CV đã lưu rồi áp dụng lại quy tắc chọn cây, tiện khi chỉ cần xem phần phân tích.
+
+Cả hai cách đều huấn luyện lại hai cây cuối trên tập train, đối chiếu từng dự đoán test và giữ nguyên các file trong `outputs/`. Hình và số đo thời gian lấy từ lần chạy đã lưu. Phần [phân tích dữ liệu](notebooks/01_eda.ipynb) giải thích chi tiết cách xử lý các mẫu trùng.
+
 ## Decision Tree ban đầu
 
 Chạy `python -m src.dt_baseline` từ thư mục gốc. Cây dùng Gini, không giới hạn độ sâu, tối thiểu 2 mẫu để tách nút và 1 mẫu ở mỗi lá. Seed của cây là 42.
