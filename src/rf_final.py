@@ -1,0 +1,255 @@
+"""Fit the shared 100-tree Random Forest and compare it with the saved DT."""
+
+from time import perf_counter
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
+
+from .config import (
+    METRICS_COLUMNS,
+    METRICS_PATHS,
+    N_TREES,
+    RANDOM_STATE,
+    TABLES_DIR,
+    UCI_IDS,
+)
+from .predictions import align_test_predictions
+from .splits import load_split
+
+
+def majority_vote(forest, X):
+    """Count one class vote per tree; resolve a tie by forest.classes_ order."""
+    classes = np.asarray(forest.classes_)
+    votes = np.zeros((len(X), len(classes)), dtype=np.uint16)
+    row_numbers = np.arange(len(X))
+    # The forest fits its child trees on NumPy arrays, so predict with arrays
+    # too. This avoids one feature-name warning per tree call.
+    values = X.to_numpy() if hasattr(X, "to_numpy") else np.asarray(X)
+
+    for tree in forest.estimators_:
+        # Child trees predict the integer-encoded class indices used by the
+        # forest, which index forest.classes_.
+        predicted_indices = np.asarray(tree.predict(values), dtype=np.int64)
+        if ((predicted_indices < 0) | (predicted_indices >= len(classes))).any():
+            raise ValueError("A tree returned a class index outside forest.classes_.")
+        votes[row_numbers, predicted_indices] += 1
+
+    max_votes = votes.max(axis=1)
+    tied = (votes == max_votes[:, None]).sum(axis=1) > 1
+    # np.argmax returns the first maximum, so ties follow classes_ order.
+    predictions = classes[votes.argmax(axis=1)]
+    return predictions, int(tied.sum())
+
+
+def class_scores(dataset, truth, predictions, labels):
+    precision, recall, f1, support = precision_recall_fscore_support(
+        truth, predictions, labels=labels, average=None, zero_division=0
+    )
+    per_class = pd.DataFrame({
+        "dataset": dataset,
+        "label": labels,
+        "support": support,
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+    })
+    macro = {
+        "dataset": dataset,
+        "macro_precision": precision.mean(),
+        "macro_recall": recall.mean(),
+        "macro_f1": f1.mean(),
+    }
+    return macro, per_class
+
+
+def evaluate(dataset):
+    X_train, X_test, y_train, y_test = load_split(dataset)
+    forest = RandomForestClassifier(
+        n_estimators=N_TREES,
+        criterion="gini",
+        max_features="sqrt",
+        bootstrap=True,
+        random_state=RANDOM_STATE,
+        n_jobs=1,
+    )
+
+    start = perf_counter()
+    forest.fit(X_train, y_train)
+    fit_seconds = perf_counter() - start
+
+    # Keep the prediction timer limited to all 100 tree predictions and the
+    # majority-vote aggregation, as required for the RF cost comparison.
+    start = perf_counter()
+    test_predictions, test_ties = majority_vote(forest, X_test)
+    predict_seconds = perf_counter() - start
+    train_predictions, train_ties = majority_vote(forest, X_train)
+
+    truth = y_test.to_numpy()
+    n_test = len(truth)
+    n_errors = int(np.count_nonzero(test_predictions != truth))
+    metrics = {
+        "dataset": dataset,
+        "model": "RF",
+        "n_train": len(X_train),
+        "n_test": n_test,
+        "n_correct": n_test - n_errors,
+        "n_errors": n_errors,
+        "train_accuracy": float(np.mean(train_predictions == y_train.to_numpy())),
+        "test_accuracy": (n_test - n_errors) / n_test,
+        "test_error_rate": n_errors / n_test,
+        "fit_seconds": fit_seconds,
+        "predict_seconds": predict_seconds,
+    }
+    macro, per_class = class_scores(dataset, truth, test_predictions, forest.classes_)
+    macro["train_test_gap_pp"] = 100 * (metrics["train_accuracy"] - metrics["test_accuracy"])
+
+    predictions = pd.DataFrame({
+        "dataset": dataset,
+        "row_id": X_test.index,
+        "actual": truth,
+        "predicted": test_predictions,
+    })
+    ties = {
+        "dataset": dataset,
+        "n_test_vote_ties": test_ties,
+        "n_train_vote_ties": train_ties,
+        "tie_rule": "first label in forest.classes_ order",
+    }
+    importance = pd.DataFrame({
+        "dataset": dataset,
+        "feature": X_train.columns,
+        "importance": forest.feature_importances_,
+    }).sort_values("importance", ascending=False, kind="stable")
+
+    return metrics, macro, per_class, predictions, ties, importance
+
+
+def make_comparisons(rf_metrics, rf_predictions):
+    dt_metrics = pd.read_csv(METRICS_PATHS["DT"])
+    if dt_metrics.dataset.tolist() != list(UCI_IDS):
+        raise ValueError("Saved DT metrics do not contain the expected datasets in order.")
+    if rf_metrics.dataset.tolist() != list(UCI_IDS):
+        raise ValueError("RF metrics do not contain the expected datasets in order.")
+
+    comparison = dt_metrics.merge(
+        rf_metrics, on="dataset", suffixes=("_DT", "_RF"), validate="one_to_one"
+    )
+    if not (comparison.n_test_DT == comparison.n_test_RF).all():
+        raise ValueError("DT and RF metrics use different test-set sizes.")
+    comparison = comparison[[
+        "dataset", "n_test_DT",
+        "n_correct_DT", "n_errors_DT", "test_accuracy_DT", "test_error_rate_DT",
+        "train_accuracy_DT", "fit_seconds_DT", "predict_seconds_DT",
+        "n_correct_RF", "n_errors_RF", "test_accuracy_RF", "test_error_rate_RF",
+        "train_accuracy_RF", "fit_seconds_RF", "predict_seconds_RF",
+    ]].rename(columns={"n_test_DT": "n_test"})
+    comparison["errors_reduced_by_RF"] = comparison.n_errors_DT - comparison.n_errors_RF
+    comparison["accuracy_change_pp_RF_minus_DT"] = 100 * (
+        comparison.test_accuracy_RF - comparison.test_accuracy_DT
+    )
+    comparison["train_test_gap_pp_DT"] = 100 * (
+        comparison.train_accuracy_DT - comparison.test_accuracy_DT
+    )
+    comparison["train_test_gap_pp_RF"] = 100 * (
+        comparison.train_accuracy_RF - comparison.test_accuracy_RF
+    )
+    comparison["fit_time_ratio_RF_over_DT"] = (
+        comparison.fit_seconds_RF / comparison.fit_seconds_DT
+    )
+    comparison["predict_time_ratio_RF_over_DT"] = (
+        comparison.predict_seconds_RF / comparison.predict_seconds_DT
+    )
+
+    paired = align_test_predictions(rf_predictions)
+    dt_wrong = paired.DT.ne(paired.actual)
+    rf_wrong = paired.RF.ne(paired.actual)
+    paired_rows = []
+    for dataset, frame in paired.groupby("dataset", sort=False):
+        index = frame.index
+        dt_errors = dt_wrong.loc[index]
+        rf_errors = rf_wrong.loc[index]
+        paired_rows.append({
+            "dataset": dataset,
+            "both_correct": int((~dt_errors & ~rf_errors).sum()),
+            "both_wrong": int((dt_errors & rf_errors).sum()),
+            "DT_wrong_RF_correct": int((dt_errors & ~rf_errors).sum()),
+            "DT_correct_RF_wrong": int((~dt_errors & rf_errors).sum()),
+        })
+    paired_summary = pd.DataFrame(paired_rows)
+    paired_summary["n_test"] = (
+        paired_summary.both_correct + paired_summary.both_wrong
+        + paired_summary.DT_wrong_RF_correct + paired_summary.DT_correct_RF_wrong
+    )
+    for row in paired_summary.itertuples(index=False):
+        metric_row = comparison.loc[comparison.dataset == row.dataset].iloc[0]
+        if row.n_test != metric_row.n_test:
+            raise ValueError(f"{row.dataset}: paired outcomes do not sum to the test size.")
+        if row.both_wrong + row.DT_wrong_RF_correct != metric_row.n_errors_DT:
+            raise ValueError(f"{row.dataset}: paired DT errors differ from saved DT metrics.")
+        if row.both_wrong + row.DT_correct_RF_wrong != metric_row.n_errors_RF:
+            raise ValueError(f"{row.dataset}: paired RF errors differ from RF metrics.")
+
+    dt_predictions = pd.read_csv(TABLES_DIR / "dt_test_predictions.csv")
+    all_predictions = pd.concat([
+        dt_predictions.assign(model="DT"), rf_predictions.assign(model="RF")
+    ], ignore_index=True)
+    confusion_rows = []
+    for dataset, frame in all_predictions.groupby("dataset", sort=False):
+        labels = sorted(frame.actual.astype(str).unique())
+        for model, model_frame in frame.groupby("model", sort=False):
+            matrix = confusion_matrix(
+                model_frame.actual.astype(str),
+                model_frame.predicted.astype(str),
+                labels=labels,
+            )
+            for i, actual in enumerate(labels):
+                row_total = matrix[i].sum()
+                for j, predicted in enumerate(labels):
+                    confusion_rows.append({
+                        "dataset": dataset,
+                        "model": model,
+                        "actual": actual,
+                        "predicted": predicted,
+                        "n": int(matrix[i, j]),
+                        "row_share": matrix[i, j] / row_total if row_total else 0.0,
+                    })
+
+    return comparison, paired, paired_summary, pd.DataFrame(confusion_rows)
+
+
+def main():
+    evaluated = [evaluate(dataset) for dataset in UCI_IDS]
+    metrics, macro, classes, predictions, ties, importances = zip(*evaluated)
+    rf_metrics = pd.DataFrame(metrics, columns=METRICS_COLUMNS)
+    rf_predictions = pd.concat(predictions, ignore_index=True)
+    comparison, paired, paired_summary, confusion = make_comparisons(rf_metrics, rf_predictions)
+
+    outputs = {
+        METRICS_PATHS["RF"]: rf_metrics,
+        TABLES_DIR / "rf_test_predictions.csv": rf_predictions,
+        TABLES_DIR / "rf_test_macro.csv": pd.DataFrame(macro),
+        TABLES_DIR / "rf_test_classes.csv": pd.concat(classes, ignore_index=True),
+        TABLES_DIR / "rf_vote_ties.csv": pd.DataFrame(ties),
+        TABLES_DIR / "rf_importance.csv": pd.concat(importances, ignore_index=True),
+        TABLES_DIR / "dt_rf_comparison.csv": comparison,
+        TABLES_DIR / "dt_rf_paired_predictions.csv": paired,
+        TABLES_DIR / "dt_rf_error_comparison.csv": paired_summary,
+        TABLES_DIR / "dt_rf_test_confusion.csv": confusion,
+    }
+    for path, data in outputs.items():
+        data.to_csv(path, index=False, float_format="%.10g", lineterminator="\n")
+
+    print("RF results:")
+    print(rf_metrics.to_string(index=False))
+    print("\nDT / RF comparison:")
+    print(comparison.to_string(index=False))
+    print("\nPaired error outcomes:")
+    print(paired_summary.to_string(index=False))
+    print("\nVote ties:")
+    print(pd.DataFrame(ties).to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()

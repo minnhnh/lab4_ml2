@@ -209,6 +209,14 @@ Hoàng Anh dùng [dt_metrics.csv](outputs/tables/dt_metrics.csv) để ghép v�
 
 [Precision, recall và F1 theo lớp](outputs/tables/dt_test_classes.csv) · [Trung bình macro và chênh lệch train với test](outputs/tables/dt_test_macro.csv) · [Nhãn gốc và dự đoán theo mã dòng](outputs/tables/dt_test_predictions.csv)
 
+## Random Forest và so sánh hai mô hình
+
+Chạy `python -m src.rf_final` để học 100 cây bootstrap trên cùng các tập train/test. Mã đếm một phiếu từ mỗi cây, xử lý hòa theo thứ tự lớp cố định của mô hình, rồi lưu kết quả RF và các bảng đối chiếu từng mẫu với DT.
+
+Trong lần chạy hiện tại, RF giảm lỗi từ 81 xuống 42 trên Spambase và từ 232 xuống 201 trên Dry Bean. Accuracy test tăng lần lượt 4,23 và 1,14 điểm phần trăm. RF có accuracy train gần 100%, nên khoảng cách giữa train và test lớn hơn DT, đặc biệt trên Dry Bean. Bù lại, huấn luyện và dự đoán tốn thời gian hơn.
+
+Phần phân tích đầy đủ, gồm bảng bốn kết quả, lỗi theo lớp, khoảng cách train/test, khả năng giải thích và thời gian chạy, nằm trong [bản nháp báo cáo của Nguyễn Hoàng Anh](report/rf_and_comparison.md). Kết quả máy đọc được: [bảng DT/RF](outputs/tables/dt_rf_comparison.csv), [dự đoán RF](outputs/tables/rf_test_predictions.csv), [so sánh lỗi theo từng dòng](outputs/tables/dt_rf_error_comparison.csv), [ma trận nhầm lẫn](outputs/tables/dt_rf_test_confusion.csv), [feature importance](outputs/tables/rf_importance.csv).
+
 ## Đọc cây và phân tích lỗi trên tập test
 
 Chạy `python -m src.dt_analysis` sau khi có bảng dự đoán. Chương trình dựng lại hai cây từ tập train và kiểm tra nhãn ở lá của từng dòng test với dự đoán đã lưu. Trong ma trận nhầm lẫn, đọc theo hàng để biết các mẫu thuộc cùng một lớp thực tế được dự đoán thành những lớp nào.

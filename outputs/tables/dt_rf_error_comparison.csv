@@ -1,0 +1,3 @@
+dataset,both_correct,both_wrong,DT_wrong_RF_correct,DT_correct_RF_wrong,n_test
+spambase,833,35,46,7,921
+dry_bean,2449,159,73,42,2723
