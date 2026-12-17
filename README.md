@@ -31,6 +31,22 @@ Hoàng Anh ghép kết quả của rừng với kết quả cây đơn vào cùn
 
 Hai phần dùng cùng quy ước trong [tài liệu thực nghiệm](docs/LABWORK_REQUIREMENTS.md#dữ-liệu-và-kết-quả-dùng-chung). Mình lưu cách chia tập ở `outputs/tables/data_split_indices.csv`. Hoàng Anh đọc lại file này để hai mô hình được chấm trên cùng từng mẫu. Khi ghép báo cáo, cả hai cùng đối chiếu số liệu với các bảng và hình đã xuất.
 
+Để lập bảng so sánh trong báo cáo, ghép các dòng của [dt_metrics.csv](outputs/tables/dt_metrics.csv) và `rf_metrics.csv` theo chiều dọc. Bảng có 4 dòng, mỗi dòng ứng với một cặp `dataset` và `model`. Nhớ đo thời gian hai mô hình trên cùng máy, kể cả thời gian đếm phiếu của rừng.
+
+Khi so từng dự đoán, dùng cả `dataset` và `row_id` nhé. Có 181 mã dòng xuất hiện ở cả hai tập test vì mỗi bộ bắt đầu đánh số lại từ 0. Ghép bằng mỗi `row_id` sẽ trộn email với hạt đậu.
+
+Mình đã thêm [hàm ghép dự đoán](src/predictions.py). Truyền vào bảng `rf_predictions` của cả hai bộ với 4 cột giống [bảng của cây đơn](outputs/tables/dt_test_predictions.csv). Lấy `row_id` từ `X_test.index`, `actual` từ `y_test` và `predicted` từ kết quả đếm phiếu theo cùng thứ tự. Với Dry Bean, dùng tên giống đậu cho cả hai cột nhãn.
+
+```python
+from src.predictions import align_test_predictions
+
+paired = align_test_predictions(rf_predictions)
+errors = paired[["DT", "RF"]].ne(paired["actual"], axis="index")
+print(errors.groupby(paired["dataset"]).sum())
+```
+
+Hàm đối chiếu với danh sách 3.644 mẫu test, kiểm tra các dòng thiếu, thừa, trùng và nhãn gốc không khớp trước khi trả kết quả. Nếu ghép đúng, cột DT trong bảng số lỗi có 81 email và 232 hạt đậu.
+
 ## Đọc dữ liệu
 
 Sau khi cài thư viện, chạy `python -m src.datasets` từ thư mục gốc bằng Python trong môi trường của nhóm. Trên Windows có thể dùng trực tiếp `.\.venv\Scripts\python.exe -m src.datasets`.
