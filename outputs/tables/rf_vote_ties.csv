@@ -1,3 +1,3 @@
 dataset,n_test_vote_ties,n_train_vote_ties,tie_rule
-spambase,2,0,first label in forest.classes_ order
-dry_bean,6,1,first label in forest.classes_ order
+spambase,0,0,first label in forest.classes_ order
+dry_bean,4,10,first label in forest.classes_ order

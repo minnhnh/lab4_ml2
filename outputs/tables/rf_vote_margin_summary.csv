@@ -1,0 +1,5 @@
+dataset,prediction_status,n,mean_vote_margin,median_vote_margin,min_vote_margin,max_vote_margin,tie_count
+spambase,correct,879,85.06484642,94,2,100,0
+spambase,incorrect,42,40.42857143,36,2,100,0
+dry_bean,correct,2520,90.66666667,100,0,100,2
+dry_bean,incorrect,203,45.0591133,41,0,100,2

@@ -1,0 +1,37 @@
+dataset,row_id,model_or_tree,step,node,feature,threshold,sample_value,branch,next_node
+spambase,14,DT,0,0,char_freq_$,0.05550000072,0,left (<=),1
+spambase,14,DT,1,1,word_freq_remove,0.06499999948,0,left (<=),2
+spambase,14,DT,2,2,char_freq_!,0.1909999996,0.357,right (>),36
+spambase,14,DT,3,36,capital_run_length_average,2.765499949,1.971,left (<=),37
+spambase,14,DT,4,37,word_freq_free,0.06499999762,5.35,right (>),51
+spambase,14,DT,5,51,char_freq_!,0.5324999988,0.357,left (<=),52
+spambase,14,DT,6,52,LEAF,,,predict 0; node samples=23,
+spambase,14,RF_tree_3,0,0,char_freq_$,0.03350000083,0,left (<=),1
+spambase,14,RF_tree_3,1,1,word_freq_hpl,0.04500000179,0,left (<=),2
+spambase,14,RF_tree_3,2,2,capital_run_length_total,76.5,205,right (>),230
+spambase,14,RF_tree_3,3,230,word_freq_our,0.1850000024,0.71,right (>),316
+spambase,14,RF_tree_3,4,316,word_freq_lab,0.06999999844,0,left (<=),317
+spambase,14,RF_tree_3,5,317,word_freq_hp,0.1049999967,0,left (<=),318
+spambase,14,RF_tree_3,6,318,word_freq_pm,0.5499999821,0,left (<=),319
+spambase,14,RF_tree_3,7,319,word_freq_remove,0.1450000033,0,left (<=),320
+spambase,14,RF_tree_3,8,320,word_freq_1999,0.05000000075,0,left (<=),321
+spambase,14,RF_tree_3,9,321,char_freq_;,2.189499944,0,left (<=),322
+spambase,14,RF_tree_3,10,322,char_freq_!,0.3344999999,0.357,right (>),346
+spambase,14,RF_tree_3,11,346,word_freq_receive,0.4299999923,0,left (<=),347
+spambase,14,RF_tree_3,12,347,word_freq_000,0.04500000179,0.35,right (>),355
+spambase,14,RF_tree_3,13,355,LEAF,,,predict 1.0; node samples=3,
+dry_bean,158,DT,0,0,MajorAxisLength,280.7041931,238.1924989,left (<=),1
+dry_bean,158,DT,1,1,ShapeFactor1,0.006813364103,0.007013707,right (>),11
+dry_bean,158,DT,2,11,Perimeter,704.8970032,690.353,left (<=),12
+dry_bean,158,DT,3,12,ShapeFactor3,0.7824803889,0.762139423,left (<=),13
+dry_bean,158,DT,4,13,ShapeFactor1,0.006994007621,0.007013707,right (>),15
+dry_bean,158,DT,5,15,LEAF,,,predict DERMASON; node samples=2165,
+dry_bean,158,RF_tree_3,0,0,MajorAxisLength,330.0773315,238.1924989,left (<=),1
+dry_bean,158,RF_tree_3,1,1,ShapeFactor1,0.0069164366,0.007013707,right (>),183
+dry_bean,158,RF_tree_3,2,183,Perimeter,730.0789795,690.353,left (<=),184
+dry_bean,158,RF_tree_3,3,184,MajorAxisLength,259.0141754,238.1924989,left (<=),185
+dry_bean,158,RF_tree_3,4,185,Compactness,0.8676632941,0.87300597,right (>),219
+dry_bean,158,RF_tree_3,5,219,MinorAxisLength,173.3360367,181.6542972,right (>),221
+dry_bean,158,RF_tree_3,6,221,ShapeFactor4,0.998668611,0.999348194,right (>),227
+dry_bean,158,RF_tree_3,7,227,MinorAxisLength,181.4059143,181.6542972,right (>),229
+dry_bean,158,RF_tree_3,8,229,LEAF,,,predict 5.0; node samples=11,

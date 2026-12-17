@@ -1,0 +1,3 @@
+n_bootstrap_draws,n_train_rows,n_unique_rows,unique_rate,n_duplicate_draws,n_oob_rows,oob_rate,depth,leaves,nodes,max_features_at_split,dataset,n_trees,expected_unique_rate,n_test_rows,bootstrap_rows_from_test
+3680,3680,2324.89,0.631763587,1355.11,1355.11,0.368236413,29.5,270.5,540,7,spambase,100,0.6321705481,921,0
+10888,10888,6884.85,0.6323337619,4003.15,4003.15,0.3676662381,16.5,279,557,8,dry_bean,100,0.6321374533,2723,0

@@ -211,11 +211,22 @@ Hoàng Anh dùng [dt_metrics.csv](outputs/tables/dt_metrics.csv) để ghép v�
 
 ## Random Forest và so sánh hai mô hình
 
-Chạy `python -m src.rf_final` để học 100 cây bootstrap trên cùng các tập train/test. Mã đếm một phiếu từ mỗi cây, xử lý hòa theo thứ tự lớp cố định của mô hình, rồi lưu kết quả RF và các bảng đối chiếu từng mẫu với DT.
+Chạy các bước theo thứ tự sau để tái tạo kết quả cuối. Sweep RF dùng 5 fold trong train và chốt cấu hình trước khi chấm test.
 
-Trong lần chạy hiện tại, RF giảm lỗi từ 81 xuống 42 trên Spambase và từ 232 xuống 201 trên Dry Bean. Accuracy test tăng lần lượt 4,23 và 1,14 điểm phần trăm. RF có accuracy train gần 100%, nên khoảng cách giữa train và test lớn hơn DT, đặc biệt trên Dry Bean. Bù lại, huấn luyện và dự đoán tốn thời gian hơn.
+```bash
+python -m src.rf_experiments
+python -m src.rf_bootstrap
+python -m src.rf_final
+python -m src.rf_analysis
+python -m src.rf_timing
+python -m src.model_comparison
+```
 
-Phần phân tích đầy đủ, gồm bảng bốn kết quả, lỗi theo lớp, khoảng cách train/test, khả năng giải thích và thời gian chạy, nằm trong [bản nháp báo cáo của Nguyễn Hoàng Anh](report/rf_and_comparison.md). Kết quả máy đọc được: [bảng DT/RF](outputs/tables/dt_rf_comparison.csv), [dự đoán RF](outputs/tables/rf_test_predictions.csv), [so sánh lỗi theo từng dòng](outputs/tables/dt_rf_error_comparison.csv), [ma trận nhầm lẫn](outputs/tables/dt_rf_test_confusion.csv), [feature importance](outputs/tables/rf_importance.csv).
+Hai notebook trình bày kết quả và thí nghiệm: [Random Forest](notebooks/03_random_forest.ipynb) và [so sánh mô hình](notebooks/04_model_comparison.ipynb). Phần báo cáo tiếng Anh của Nguyễn Hoàng Anh ở [report/rf_and_comparison.md](report/rf_and_comparison.md).
+
+Với cấu hình cuối, RF giảm lỗi từ 81 xuống 42 trên Spambase và từ 232 xuống 203 trên Dry Bean. Accuracy test lần lượt là 95,44% và 92,55%. RF có khoảng cách train/test lớn hơn DT trên cả hai bộ và tốn thời gian hơn trong các median sáu lượt đo.
+
+Các kết quả chính: [bảng 4 mô hình](outputs/tables/model_comparison.csv), [metric deltas](outputs/tables/dt_rf_metric_deltas.csv), [lỗi theo từng dòng](outputs/tables/model_error_comparison.csv), [timing median](outputs/tables/model_timing_summary.csv), [ma trận nhầm lẫn](outputs/tables/rf_confusion.csv), [vote margin và trường hợp đại diện](outputs/tables/rf_vote_margin_summary.csv), [feature importance](outputs/tables/rf_importance.csv).
 
 ## Đọc cây và phân tích lỗi trên tập test
 

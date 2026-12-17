@@ -1,0 +1,3 @@
+dataset,n_estimators,criterion,max_depth,min_samples_split,min_samples_leaf,max_features,cv_accuracy,cv_accuracy_se,cv_macro_f1,mean_tree_depth,mean_tree_leaves,bootstrap,max_samples,random_state
+spambase,100,entropy,unlimited,2,1,sqrt,0.9459223559,0.002701364067,0.9430358401,27.82,224.222,True,full training size,42
+dry_bean,100,entropy,unlimited,2,5,8,0.9238611108,0.001856406719,0.9343452017,16.048,228.5,True,full training size,42

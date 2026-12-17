@@ -4,7 +4,6 @@ from time import perf_counter
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 
 from .config import (
@@ -15,32 +14,10 @@ from .config import (
     TABLES_DIR,
     UCI_IDS,
 )
+from .rf_experiments import make_forest
 from .predictions import align_test_predictions
+from .rf_voting import majority_vote, vote_matrix, vote_margins
 from .splits import load_split
-
-
-def majority_vote(forest, X):
-    """Count one class vote per tree; resolve a tie by forest.classes_ order."""
-    classes = np.asarray(forest.classes_)
-    votes = np.zeros((len(X), len(classes)), dtype=np.uint16)
-    row_numbers = np.arange(len(X))
-    # The forest fits its child trees on NumPy arrays, so predict with arrays
-    # too. This avoids one feature-name warning per tree call.
-    values = X.to_numpy() if hasattr(X, "to_numpy") else np.asarray(X)
-
-    for tree in forest.estimators_:
-        # Child trees predict the integer-encoded class indices used by the
-        # forest, which index forest.classes_.
-        predicted_indices = np.asarray(tree.predict(values), dtype=np.int64)
-        if ((predicted_indices < 0) | (predicted_indices >= len(classes))).any():
-            raise ValueError("A tree returned a class index outside forest.classes_.")
-        votes[row_numbers, predicted_indices] += 1
-
-    max_votes = votes.max(axis=1)
-    tied = (votes == max_votes[:, None]).sum(axis=1) > 1
-    # np.argmax returns the first maximum, so ties follow classes_ order.
-    predictions = classes[votes.argmax(axis=1)]
-    return predictions, int(tied.sum())
 
 
 def class_scores(dataset, truth, predictions, labels):
@@ -64,16 +41,34 @@ def class_scores(dataset, truth, predictions, labels):
     return macro, per_class
 
 
-def evaluate(dataset):
+def selected_settings():
+    path = TABLES_DIR / "rf_selected.csv"
+    if not path.is_file():
+        raise FileNotFoundError("Run training-only RF tuning and save rf_selected.csv before test scoring.")
+    selected = pd.read_csv(path)
+    if selected.dataset.tolist() != list(UCI_IDS):
+        raise ValueError("rf_selected.csv must contain one selected configuration per dataset.")
+    for row in selected.itertuples(index=False):
+        feature_spec = row.max_features
+        n_features = 57 if row.dataset == "spambase" else 16
+        if feature_spec == "sqrt":
+            count = int(np.sqrt(n_features))
+        elif feature_spec == "log2":
+            count = int(np.log2(n_features))
+        elif isinstance(feature_spec, str):
+            value = float(feature_spec)
+            count = int(value * n_features) if value <= 1 else int(value)
+        else:
+            count = int(feature_spec * n_features) if isinstance(feature_spec, float) and feature_spec <= 1 else int(feature_spec)
+        if not 0 < count < n_features:
+            raise ValueError(f"{row.dataset}: final RF must randomize over a feature subset.")
+    return {row.dataset: row for row in selected.itertuples(index=False)}
+
+
+def evaluate(dataset, settings):
     X_train, X_test, y_train, y_test = load_split(dataset)
-    forest = RandomForestClassifier(
-        n_estimators=N_TREES,
-        criterion="gini",
-        max_features="sqrt",
-        bootstrap=True,
-        random_state=RANDOM_STATE,
-        n_jobs=1,
-    )
+    params = settings._asdict()
+    forest = make_forest(params, N_TREES)
 
     start = perf_counter()
     forest.fit(X_train, y_train)
@@ -85,6 +80,12 @@ def evaluate(dataset):
     test_predictions, test_ties = majority_vote(forest, X_test)
     predict_seconds = perf_counter() - start
     train_predictions, train_ties = majority_vote(forest, X_train)
+    class_votes = vote_matrix(forest, X_test)
+    winners, top_votes, second_votes, margins, tie_flags = vote_margins(forest, X_test)
+    if not np.array_equal(winners, test_predictions) or int(tie_flags.sum()) != test_ties:
+        raise ValueError(f"{dataset}: vote matrix and majority predictions are inconsistent.")
+    if not (class_votes.sum(axis=1) == N_TREES).all():
+        raise ValueError(f"{dataset}: every sample must receive one vote per tree.")
 
     truth = y_test.to_numpy()
     n_test = len(truth)
@@ -111,6 +112,18 @@ def evaluate(dataset):
         "actual": truth,
         "predicted": test_predictions,
     })
+    votes = pd.DataFrame({
+        "dataset": dataset,
+        "row_id": X_test.index,
+        "actual": truth,
+        "predicted": test_predictions,
+        "top_votes": top_votes,
+        "second_votes": second_votes,
+        "vote_margin": margins,
+        "is_tie": tie_flags,
+    })
+    for class_index, label in enumerate(forest.classes_):
+        votes[f"votes_{label}"] = class_votes[:, class_index]
     ties = {
         "dataset": dataset,
         "n_test_vote_ties": test_ties,
@@ -123,7 +136,7 @@ def evaluate(dataset):
         "importance": forest.feature_importances_,
     }).sort_values("importance", ascending=False, kind="stable")
 
-    return metrics, macro, per_class, predictions, ties, importance
+    return metrics, macro, per_class, predictions, votes, ties, importance
 
 
 def make_comparisons(rf_metrics, rf_predictions):
@@ -141,9 +154,9 @@ def make_comparisons(rf_metrics, rf_predictions):
     comparison = comparison[[
         "dataset", "n_test_DT",
         "n_correct_DT", "n_errors_DT", "test_accuracy_DT", "test_error_rate_DT",
-        "train_accuracy_DT", "fit_seconds_DT", "predict_seconds_DT",
+        "train_accuracy_DT",
         "n_correct_RF", "n_errors_RF", "test_accuracy_RF", "test_error_rate_RF",
-        "train_accuracy_RF", "fit_seconds_RF", "predict_seconds_RF",
+        "train_accuracy_RF",
     ]].rename(columns={"n_test_DT": "n_test"})
     comparison["errors_reduced_by_RF"] = comparison.n_errors_DT - comparison.n_errors_RF
     comparison["accuracy_change_pp_RF_minus_DT"] = 100 * (
@@ -155,13 +168,6 @@ def make_comparisons(rf_metrics, rf_predictions):
     comparison["train_test_gap_pp_RF"] = 100 * (
         comparison.train_accuracy_RF - comparison.test_accuracy_RF
     )
-    comparison["fit_time_ratio_RF_over_DT"] = (
-        comparison.fit_seconds_RF / comparison.fit_seconds_DT
-    )
-    comparison["predict_time_ratio_RF_over_DT"] = (
-        comparison.predict_seconds_RF / comparison.predict_seconds_DT
-    )
-
     paired = align_test_predictions(rf_predictions)
     dt_wrong = paired.DT.ne(paired.actual)
     rf_wrong = paired.RF.ne(paired.actual)
@@ -220,8 +226,9 @@ def make_comparisons(rf_metrics, rf_predictions):
 
 
 def main():
-    evaluated = [evaluate(dataset) for dataset in UCI_IDS]
-    metrics, macro, classes, predictions, ties, importances = zip(*evaluated)
+    settings = selected_settings()
+    evaluated = [evaluate(dataset, settings[dataset]) for dataset in UCI_IDS]
+    metrics, macro, classes, predictions, votes, ties, importances = zip(*evaluated)
     rf_metrics = pd.DataFrame(metrics, columns=METRICS_COLUMNS)
     rf_predictions = pd.concat(predictions, ignore_index=True)
     comparison, paired, paired_summary, confusion = make_comparisons(rf_metrics, rf_predictions)
@@ -229,10 +236,16 @@ def main():
     outputs = {
         METRICS_PATHS["RF"]: rf_metrics,
         TABLES_DIR / "rf_test_predictions.csv": rf_predictions,
+        TABLES_DIR / "rf_test_votes.csv": pd.concat(votes, ignore_index=True),
         TABLES_DIR / "rf_test_macro.csv": pd.DataFrame(macro),
         TABLES_DIR / "rf_test_classes.csv": pd.concat(classes, ignore_index=True),
         TABLES_DIR / "rf_vote_ties.csv": pd.DataFrame(ties),
         TABLES_DIR / "rf_importance.csv": pd.concat(importances, ignore_index=True),
+        TABLES_DIR / "rf_final_configuration.csv": pd.DataFrame([
+            {**settings[name]._asdict(), "n_estimators": N_TREES,
+             "bootstrap": True, "max_samples": "full training size", "random_state": RANDOM_STATE}
+            for name in UCI_IDS
+        ]),
         TABLES_DIR / "dt_rf_comparison.csv": comparison,
         TABLES_DIR / "dt_rf_paired_predictions.csv": paired,
         TABLES_DIR / "dt_rf_error_comparison.csv": paired_summary,

@@ -1,0 +1,3 @@
+dataset,accuracy_change_pp_RF_minus_DT,macro_f1_change_RF_minus_DT,errors_reduced_by_RF,relative_error_reduction_percent
+spambase,4.23452768,0.0458778147,39,48.14814815
+dry_bean,1.06500184,0.0109378263,29,12.5
