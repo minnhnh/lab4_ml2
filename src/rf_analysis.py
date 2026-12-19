@@ -4,6 +4,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import PercentFormatter
 import numpy as np
 import pandas as pd
 from sklearn.metrics import confusion_matrix
@@ -11,8 +12,8 @@ from sklearn.tree import plot_tree
 
 from .config import FIGURES_DIR, N_TREES, TABLES_DIR, UCI_IDS
 from .dt_final import selected_settings, selected_tree
-from .rf_experiments import make_forest
-from .rf_voting import majority_vote, vote_matrix, vote_margins
+from .rf_experiments import make_forest, selected_rf_settings
+from .rf_voting import vote_margins
 from .splits import load_split
 
 
@@ -23,7 +24,7 @@ def select_representative_tree(forest):
     return tree_id, median
 
 
-def tree_path(estimator, features, row):
+def tree_path(estimator, features, row, *, forest_classes=None):
     structure = estimator.tree_
     feature_names = list(features)
     node_id = 0
@@ -32,7 +33,7 @@ def tree_path(estimator, features, row):
         feature_id = int(structure.feature[node_id])
         value = float(row.iloc[feature_id])
         threshold = float(structure.threshold[node_id])
-        went_left = value <= threshold
+        went_left = float(np.float32(value)) <= threshold
         next_node = int(
             structure.children_left[node_id] if went_left else structure.children_right[node_id]
         )
@@ -47,7 +48,9 @@ def tree_path(estimator, features, row):
         node_id = next_node
     value_counts = structure.value[node_id][0]
     predicted_index = int(np.argmax(value_counts))
-    predicted_class = estimator.classes_[predicted_index]
+    # Forest children store encoded indices even for string targets such as SEKER.
+    classes = estimator.classes_ if forest_classes is None else forest_classes
+    predicted_class = classes[predicted_index]
     steps.append({
         "node": node_id,
         "feature": "LEAF",
@@ -69,7 +72,7 @@ def plot_confusion(dataset, labels, actual, predicted):
     ax.set_yticks(np.arange(len(labels)), labels=labels)
     ax.set_xlabel("Predicted label")
     ax.set_ylabel("Actual label")
-    ax.set_title(f"{dataset.replace('_', ' ').title()} — Random Forest")
+    ax.set_title(f"{dataset.replace('_', ' ').title()} - Random Forest")
     for i in range(len(labels)):
         for j in range(len(labels)):
             color = "white" if shares[i, j] > .55 else "#222222"
@@ -81,37 +84,72 @@ def plot_confusion(dataset, labels, actual, predicted):
     return matrix
 
 
+def plot_vote_margins(vote_frame):
+    """Compare margins within correct and incorrect predictions, including unanimous votes."""
+    edges = [*range(0, N_TREES, 10), N_TREES, N_TREES + 1]
+    labels = [f"{lo}-{hi - 1}" for lo, hi in zip(edges[:-2], edges[1:-1])]
+    labels.append(str(N_TREES))
+    x = np.arange(len(labels))
+    fig, axes = plt.subplots(1, len(UCI_IDS), figsize=(13, 4.7), sharey=True,
+                             constrained_layout=True)
+    for ax, dataset in zip(axes, UCI_IDS):
+        part = vote_frame.loc[vote_frame.dataset == dataset]
+        for correct, label, color, offset in (
+            (True, "Correct", "#2878B5", -.2),
+            (False, "Incorrect", "#C44E52", .2),
+        ):
+            margins = part.loc[part.is_correct == correct, "vote_margin"]
+            if margins.empty:
+                continue
+            if not margins.between(0, N_TREES).all():
+                raise ValueError(f"{dataset}: vote margins must be between 0 and {N_TREES}.")
+            counts, _ = np.histogram(margins, bins=edges)
+            shares = 100 * counts / len(margins)
+            ax.bar(x + offset, shares, width=.4, color=color,
+                   label=f"{label} (n = {len(margins):,})")
+            ax.annotate(f"{shares[-1]:.1f}%", (x[-1] + offset, shares[-1]),
+                        xytext=(0 if correct else 6, 4), textcoords="offset points",
+                        ha="center", fontsize=9, color=color)
+        ax.set_title(dataset.replace("_", " ").title())
+        ax.set_xticks(x, labels, rotation=35, ha="right")
+        ax.set_xlabel("Vote margin (first place minus second place)")
+        ax.yaxis.set_major_formatter(PercentFormatter(xmax=100, decimals=0))
+        ax.set_axisbelow(True)
+        ax.grid(axis="y", alpha=.2)
+        ax.margins(y=.13)
+        ax.legend(frameon=False, loc="upper left")
+    axes[0].set_ylabel("Share within each prediction group")
+    return fig
+
+
 def main():
-    predictions = pd.read_csv(TABLES_DIR / "rf_test_predictions.csv")
-    dt_predictions = pd.read_csv(TABLES_DIR / "dt_test_predictions.csv")
     paired = pd.read_csv(TABLES_DIR / "dt_rf_paired_predictions.csv")
     vote_summaries = pd.read_csv(TABLES_DIR / "rf_test_votes.csv")
     importance_table = pd.read_csv(TABLES_DIR / "rf_importance.csv")
     dt_settings = {row.dataset: row for row in selected_settings()}
-    rf_settings = pd.read_csv(TABLES_DIR / "rf_selected.csv")
-    if rf_settings.dataset.tolist() != list(UCI_IDS):
-        raise ValueError("Run training-only CV tuning before RF error analysis.")
-    rf_settings = {row.dataset: row for row in rf_settings.itertuples(index=False)}
+    rf_settings = selected_rf_settings()
 
     confusion_rows = []
     margin_rows = []
     case_rows = []
     path_rows = []
     tree_stats = []
-    per_class_vote_rows = []
+    margin_summaries = []
 
     for dataset in UCI_IDS:
         X_train, X_test, y_train, y_test = load_split(dataset)
         rf_params = rf_settings[dataset]._asdict()
         forest = make_forest(rf_params, N_TREES)
         forest.fit(X_train, y_train)
-        rf_pred, _ = majority_vote(forest, X_test)
-        dt_pred_frame = dt_predictions.loc[dt_predictions.dataset == dataset].set_index("row_id")
-        dt_pred = dt_pred_frame.loc[X_test.index, "predicted"].to_numpy()
+        winners, top, runner, margins, ties = vote_margins(forest, X_test)
         actual = y_test.to_numpy()
+        saved = paired.loc[paired.dataset == dataset].set_index("row_id").loc[X_test.index]
+        if (not np.array_equal(winners.astype(str), saved.RF.astype(str))
+                or not np.array_equal(actual.astype(str), saved.actual.astype(str))):
+            raise ValueError(f"{dataset}: predictions changed. Rerun src.rf_final.")
         labels = list(forest.classes_)
 
-        matrix = plot_confusion(dataset, labels, actual, rf_pred)
+        matrix = plot_confusion(dataset, labels, actual, winners)
         for i, true_label in enumerate(labels):
             for j, predicted_label in enumerate(labels):
                 confusion_rows.append({
@@ -122,7 +160,6 @@ def main():
                     "row_share": matrix[i, j] / matrix[i].sum(),
                 })
 
-        winners, top, runner, margins, ties = vote_margins(forest, X_test)
         correct = winners == actual
         for index, row_id in enumerate(X_test.index):
             vote_row = {
@@ -149,7 +186,7 @@ def main():
                 "max_vote_margin": part.vote_margin.max(),
                 "tie_count": int(part.is_tie.sum()),
             }
-            per_class_vote_rows.append(margin_rows_summary)
+            margin_summaries.append(margin_rows_summary)
 
         # Match the ordered labels in the two confusion-matrix visualizations.
         for i, label in enumerate(labels):
@@ -192,7 +229,6 @@ def main():
             candidates = frame
         case = candidates.sort_values("row_id", kind="stable").iloc[0]
         row_id = int(case.row_id)
-        position = X_test.index.get_loc(row_id)
         sample = X_test.loc[row_id]
         representative_prediction = labels[int(tree.predict(sample.to_numpy().reshape(1, -1))[0])]
         per_tree = [
@@ -203,7 +239,11 @@ def main():
         dt_row = selected_tree(dt_settings[dataset])
         dt_row.fit(X_train, y_train)
         dt_steps, dt_leaf_prediction, dt_leaf_id = tree_path(dt_row, X_train.columns, sample)
-        rf_steps, rep_tree_prediction, rep_leaf_id = tree_path(tree, X_train.columns, sample)
+        rf_steps, rep_tree_prediction, rep_leaf_id = tree_path(
+            tree, X_train.columns, sample, forest_classes=forest.classes_
+        )
+        if rep_tree_prediction != representative_prediction or str(dt_leaf_prediction) != str(case.DT):
+            raise ValueError(f"{dataset}: traced leaf disagrees with the model prediction.")
         saved_vote = vote_summaries.loc[
             (vote_summaries.dataset == dataset) & (vote_summaries.row_id == row_id)
         ].iloc[0]
@@ -250,32 +290,21 @@ def main():
     plt.close(fig)
 
     vote_frame = pd.DataFrame(margin_rows)
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.5), constrained_layout=True)
-    for ax, (dataset, part) in zip(axes, vote_frame.groupby("dataset", sort=False)):
-        for is_correct, label, color in ((True, "Correct", "#4C9F70"),
-                                         (False, "Incorrect", "#C44E52")):
-            values = part.loc[part.is_correct == is_correct, "vote_margin"]
-            if len(values):
-                ax.hist(values, bins=np.arange(-.5, N_TREES + 1.5, 2), alpha=.6,
-                        label=label, color=color, density=True)
-        ax.set_title(dataset.replace("_", " ").title())
-        ax.set_xlabel("Top-vote margin (votes)")
-        ax.set_ylabel("Density")
-        ax.legend(frameon=False)
+    fig = plot_vote_margins(vote_frame)
     fig.savefig(FIGURES_DIR / "rf_voting_margin.png", dpi=180)
     plt.close(fig)
 
     pd.DataFrame(confusion_rows).to_csv(TABLES_DIR / "rf_confusion.csv", index=False,
                                        float_format="%.10g")
     vote_frame.to_csv(TABLES_DIR / "rf_vote_margins.csv", index=False)
-    pd.DataFrame(per_class_vote_rows).to_csv(TABLES_DIR / "rf_vote_margin_summary.csv",
+    pd.DataFrame(margin_summaries).to_csv(TABLES_DIR / "rf_vote_margin_summary.csv",
                                             index=False, float_format="%.10g")
     pd.DataFrame(case_rows).to_csv(TABLES_DIR / "rf_representative_cases.csv", index=False)
     pd.DataFrame(path_rows).to_csv(TABLES_DIR / "rf_representative_paths.csv", index=False,
                                   float_format="%.10g")
     pd.DataFrame(tree_stats).to_csv(TABLES_DIR / "rf_representative_tree_stats.csv", index=False)
     print(pd.DataFrame(case_rows).to_string(index=False))
-    print(pd.DataFrame(per_class_vote_rows).to_string(index=False))
+    print(pd.DataFrame(margin_summaries).to_string(index=False))
 
 
 if __name__ == "__main__":

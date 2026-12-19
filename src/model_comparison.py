@@ -7,7 +7,41 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from .config import FIGURES_DIR, METRICS_PATHS, TABLES_DIR, UCI_IDS
+from .config import CV_FOLDS, FIGURES_DIR, METRICS_PATHS, N_TREES, TABLES_DIR, UCI_IDS
+from .rf_experiments import effective_feature_count, selected_rf_settings
+
+
+def model_settings(dt_selected, rf_selected, rf_tree):
+    """Use final refits for tree size and equal-weight fold means for both CV scores."""
+    keys = ["dataset", "method", "criterion", "max_depth", "min_samples_split",
+            "min_samples_leaf", "ccp_alpha"]
+    folds = pd.read_csv(TABLES_DIR / "dt_pruning_folds.csv")
+    chosen = folds.merge(dt_selected[keys], on=keys, validate="many_to_one")
+    settings = []
+    for row in dt_selected.itertuples(index=False):
+        part = chosen.loc[chosen.dataset == row.dataset]
+        if sorted(part.fold) != list(range(1, CV_FOLDS + 1)):
+            raise ValueError(f"{row.dataset}: missing or repeated DT validation fold.")
+        settings.append({
+            "dataset": row.dataset, "model": "DT", "criterion": row.criterion,
+            "max_depth": row.max_depth, "mean_tree_depth": row.actual_depth,
+            "leaves": row.leaves, "mean_tree_leaves": row.leaves,
+            "cv_accuracy": part.validation_accuracy.mean(),
+            "cv_macro_f1": part.validation_macro_f1.mean(),
+        })
+    for row in rf_selected.itertuples(index=False):
+        part = rf_tree.loc[rf_tree.dataset == row.dataset]
+        count = effective_feature_count(row.dataset, row.max_features)
+        if (sorted(part.tree_id) != list(range(N_TREES))
+                or not part.max_features_at_split.eq(count).all()):
+            raise ValueError(f"{row.dataset}: rerun src.rf_bootstrap for the selected forest.")
+        settings.append({
+            "dataset": row.dataset, "model": "RF", "criterion": row.criterion,
+            "max_depth": row.max_depth, "mean_tree_depth": part.depth.mean(),
+            "leaves": np.nan, "mean_tree_leaves": part.leaves.mean(),
+            "cv_accuracy": row.cv_accuracy, "cv_macro_f1": row.cv_macro_f1,
+        })
+    return pd.DataFrame(settings)
 
 
 def main():
@@ -26,28 +60,10 @@ def main():
     )
     metrics["train_test_gap_pp"] = 100 * (metrics.train_accuracy - metrics.test_accuracy)
     dt_selected = pd.read_csv(TABLES_DIR / "dt_selected.csv")
-    rf_selected = pd.read_csv(TABLES_DIR / "rf_selected.csv")
-    settings = []
-    for row in dt_selected.itertuples(index=False):
-        settings.append({
-            "dataset": row.dataset, "model": "DT", "criterion": row.criterion,
-            "max_depth": row.actual_depth, "mean_tree_depth": row.actual_depth,
-            "leaves": row.leaves, "mean_tree_leaves": row.leaves,
-            "cv_accuracy": row.cv_accuracy, "cv_macro_f1": row.cv_macro_f1,
-        })
-    for row in rf_selected.itertuples(index=False):
-        settings.append({
-            "dataset": row.dataset, "model": "RF", "criterion": row.criterion,
-            "max_depth": row.max_depth, "mean_tree_depth": row.mean_tree_depth,
-            "leaves": np.nan, "mean_tree_leaves": row.mean_tree_leaves,
-            "cv_accuracy": row.cv_accuracy, "cv_macro_f1": row.cv_macro_f1,
-        })
-    settings = pd.DataFrame(settings)
-    metrics = metrics.merge(
-        settings[["dataset", "model", "criterion", "max_depth", "mean_tree_depth",
-                  "leaves", "mean_tree_leaves", "cv_accuracy", "cv_macro_f1"]],
-        on=["dataset", "model"], validate="one_to_one"
-    )
+    rf_selected = pd.DataFrame([row._asdict() for row in selected_rf_settings().values()])
+    rf_tree = pd.read_csv(TABLES_DIR / "rf_tree_statistics.csv")
+    settings = model_settings(dt_selected, rf_selected, rf_tree)
+    metrics = metrics.merge(settings, on=["dataset", "model"], validate="one_to_one")
     metrics.to_csv(TABLES_DIR / "model_comparison.csv", index=False, float_format="%.10g")
 
     wide = metrics.pivot(index="dataset", columns="model")
@@ -75,8 +91,8 @@ def main():
     paired["errors_reduced_by_RF"] = paired.DT_wrong_RF_correct - paired.DT_correct_RF_wrong
     paired.to_csv(TABLES_DIR / "model_error_comparison.csv", index=False)
 
-    rf_tree = pd.read_csv(TABLES_DIR / "rf_tree_statistics.csv")
     complexity = rf_tree.groupby("dataset", sort=False).agg(
+        rf_depth_mean=("depth", "mean"),
         rf_depth_min=("depth", "min"), rf_depth_q1=("depth", lambda x: x.quantile(.25)),
         rf_depth_median=("depth", "median"), rf_depth_q3=("depth", lambda x: x.quantile(.75)),
         rf_depth_max=("depth", "max"), rf_leaves_median=("leaves", "median"),

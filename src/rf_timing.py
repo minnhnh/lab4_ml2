@@ -2,23 +2,17 @@
 
 from time import perf_counter
 
+import numpy as np
 import pandas as pd
 
 from .config import TABLES_DIR, UCI_IDS
 from .dt_final import selected_settings, selected_tree
-from .rf_experiments import make_forest
+from .rf_experiments import make_forest, selected_rf_settings
 from .rf_voting import majority_vote
 from .splits import load_split
 
 
 REPEATS = 6
-
-
-def selected_rf_settings():
-    selected = pd.read_csv(TABLES_DIR / "rf_selected.csv")
-    if selected.dataset.tolist() != list(UCI_IDS):
-        raise ValueError("rf_selected.csv must have one training-selected row per dataset.")
-    return {row.dataset: row for row in selected.itertuples(index=False)}
 
 
 def timed_fit_predict(model, model_name, X_train, y_train, X_test):
@@ -32,15 +26,17 @@ def timed_fit_predict(model, model_name, X_train, y_train, X_test):
         predictions = model.predict(X_test)
         ties = 0
     predict_seconds = perf_counter() - start
-    return fit_seconds, predict_seconds, int(ties)
+    return fit_seconds, predict_seconds, int(ties), predictions
 
 
 def main():
     dt_settings = {row.dataset: row for row in selected_settings()}
     rf_settings = selected_rf_settings()
+    paired = pd.read_csv(TABLES_DIR / "dt_rf_paired_predictions.csv")
     raw_rows = []
     for dataset in UCI_IDS:
         X_train, X_test, y_train, _ = load_split(dataset)
+        expected = paired.loc[paired.dataset == dataset].set_index("row_id").loc[X_test.index]
         dt_params = dt_settings[dataset]
         rf_params = rf_settings[dataset]
 
@@ -59,9 +55,12 @@ def main():
                     selected_tree(dt_params) if model_name == "DT"
                     else make_forest(rf_params._asdict())
                 )
-                fit_seconds, predict_seconds, ties = timed_fit_predict(
+                fit_seconds, predict_seconds, ties, predictions = timed_fit_predict(
                     model, model_name, X_train, y_train, X_test
                 )
+                # Check the measured run after stopping the timer.
+                if not np.array_equal(predictions.astype(str), expected[model_name].astype(str)):
+                    raise ValueError(f"{dataset}: timed {model_name} predictions differ from saved results.")
                 raw_rows.append({
                     "dataset": dataset,
                     "model": model_name,

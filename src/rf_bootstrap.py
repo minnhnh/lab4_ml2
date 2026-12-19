@@ -6,35 +6,15 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
 
-from .config import FIGURES_DIR, N_TREES, RANDOM_STATE, TABLES_DIR, UCI_IDS
-from .rf_experiments import make_forest
+from .config import FIGURES_DIR, N_TREES, TABLES_DIR, UCI_IDS
+from .rf_experiments import make_forest, selected_rf_settings
 from .splits import load_split
 
 
-def audit_dataset(name):
+def audit_dataset(name, settings):
     X_train, X_test, y_train, _ = load_split(name)
-    selected_path = TABLES_DIR / "rf_selected.csv"
-    if selected_path.exists():
-        selected = pd.read_csv(selected_path)
-        match = selected.loc[selected.dataset == name]
-        if len(match) != 1:
-            raise ValueError(f"{name}: expected one selected RF configuration.")
-        model = make_forest(match.iloc[0].to_dict(), N_TREES)
-    else:
-        model = RandomForestClassifier(
-            n_estimators=N_TREES,
-            criterion="gini",
-            max_depth=None,
-            min_samples_split=2,
-            min_samples_leaf=1,
-            max_features="sqrt",
-            bootstrap=True,
-            max_samples=None,
-            random_state=RANDOM_STATE,
-            n_jobs=1,
-        )
+    model = make_forest(settings._asdict(), N_TREES)
     model.fit(X_train, y_train)
     samples = model.estimators_samples_
     if len(model.estimators_) != N_TREES or len(samples) != N_TREES:
@@ -108,7 +88,8 @@ def audit_dataset(name):
 
 
 def main():
-    audited = [audit_dataset(name) for name in UCI_IDS]
+    settings = selected_rf_settings()
+    audited = [audit_dataset(name, settings[name]) for name in UCI_IDS]
     trees = pd.concat([item[0] for item in audited], ignore_index=True)
     summary = pd.concat([item[1] for item in audited], ignore_index=True)
     frequency = pd.concat([item[2] for item in audited], ignore_index=True)

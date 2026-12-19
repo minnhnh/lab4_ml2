@@ -14,7 +14,7 @@ from .config import (
     TABLES_DIR,
     UCI_IDS,
 )
-from .rf_experiments import make_forest
+from .rf_experiments import make_forest, selected_rf_settings
 from .predictions import align_test_predictions
 from .rf_voting import majority_vote, vote_matrix, vote_margins
 from .splits import load_split
@@ -39,30 +39,6 @@ def class_scores(dataset, truth, predictions, labels):
         "macro_f1": f1.mean(),
     }
     return macro, per_class
-
-
-def selected_settings():
-    path = TABLES_DIR / "rf_selected.csv"
-    if not path.is_file():
-        raise FileNotFoundError("Run training-only RF tuning and save rf_selected.csv before test scoring.")
-    selected = pd.read_csv(path)
-    if selected.dataset.tolist() != list(UCI_IDS):
-        raise ValueError("rf_selected.csv must contain one selected configuration per dataset.")
-    for row in selected.itertuples(index=False):
-        feature_spec = row.max_features
-        n_features = 57 if row.dataset == "spambase" else 16
-        if feature_spec == "sqrt":
-            count = int(np.sqrt(n_features))
-        elif feature_spec == "log2":
-            count = int(np.log2(n_features))
-        elif isinstance(feature_spec, str):
-            value = float(feature_spec)
-            count = int(value * n_features) if value <= 1 else int(value)
-        else:
-            count = int(feature_spec * n_features) if isinstance(feature_spec, float) and feature_spec <= 1 else int(feature_spec)
-        if not 0 < count < n_features:
-            raise ValueError(f"{row.dataset}: final RF must randomize over a feature subset.")
-    return {row.dataset: row for row in selected.itertuples(index=False)}
 
 
 def evaluate(dataset, settings):
@@ -226,7 +202,7 @@ def make_comparisons(rf_metrics, rf_predictions):
 
 
 def main():
-    settings = selected_settings()
+    settings = selected_rf_settings()
     evaluated = [evaluate(dataset, settings[dataset]) for dataset in UCI_IDS]
     metrics, macro, classes, predictions, votes, ties, importances = zip(*evaluated)
     rf_metrics = pd.DataFrame(metrics, columns=METRICS_COLUMNS)
@@ -245,7 +221,8 @@ def main():
             {**settings[name]._asdict(), "n_estimators": N_TREES,
              "bootstrap": True, "max_samples": "full training size", "random_state": RANDOM_STATE}
             for name in UCI_IDS
-        ]),
+        ]).rename(columns={"mean_tree_depth": "cv_mean_tree_depth",
+                           "mean_tree_leaves": "cv_mean_tree_leaves"}),
         TABLES_DIR / "dt_rf_comparison.csv": comparison,
         TABLES_DIR / "dt_rf_paired_predictions.csv": paired,
         TABLES_DIR / "dt_rf_error_comparison.csv": paired_summary,

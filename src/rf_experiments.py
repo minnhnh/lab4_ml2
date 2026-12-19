@@ -21,6 +21,7 @@ from .validation import load_training_cv
 TREE_COUNTS = [1, 5, 10, 20, 30, 50, 75, 100]
 DEPTHS = [7, 10, None]
 LEAF_SIZES = [1, 5]
+FEATURE_COUNTS = {"spambase": 57, "dry_bean": 16}
 
 
 def parse_max_features(spec):
@@ -68,7 +69,7 @@ def feature_candidates(dataset):
 
 def effective_feature_count(dataset, spec):
     value = parse_max_features(spec)
-    n_features = 57 if dataset == "spambase" else 16
+    n_features = FEATURE_COUNTS[dataset]
     if value == "sqrt":
         return max(1, int(sqrt(n_features)))
     if value == "log2":
@@ -216,10 +217,9 @@ def run_tree_count_sweep():
         axes[0, 0].plot(part.n_estimators, part.cv_accuracy * 100, marker="o", label=dataset)
         axes[0, 1].plot(part.n_estimators, part.cv_error_rate * 100, marker="o", label=dataset)
         axes[1, 0].plot(part.n_estimators, part.fit_seconds_full_train, marker="o", label=dataset)
-        pred = folds.loc[folds.dataset == dataset].groupby("n_estimators").predict_seconds.median()
-        axes[1, 1].plot(pred.index, pred.values, marker="o", label=dataset)
+        axes[1, 1].plot(part.n_estimators, part.predict_seconds_cv_mean, marker="o", label=dataset)
     titles = ["Validation accuracy", "Validation error rate", "Fit time on full train (s)",
-              "Validation prediction and voting time (s)"]
+              "Mean prediction and voting time per validation fold (s)"]
     for ax, title in zip(axes.flat, titles):
         ax.set_title(title)
         ax.set_xlabel("Number of trees")
@@ -268,12 +268,11 @@ def regularization_candidates(feature_summary, dataset):
     available = feature_summary.loc[feature_summary.dataset == dataset].sort_values(
         ["cv_accuracy", "cv_macro_f1"], ascending=False, kind="stable"
     )
-    if dataset == "dry_bean":
-        # All 16 features are useful as a control in the sensitivity sweep,
-        # but the final forest must still randomize over a proper subset.
-        available = available.loc[
-            available.max_features.map(lambda spec: effective_feature_count(dataset, spec) < 16)
-        ]
+    # Full-feature controls are useful for the sweep but ineligible for either final model.
+    full_count = FEATURE_COUNTS[dataset]
+    available = available.loc[
+        available.max_features.map(lambda spec: effective_feature_count(dataset, spec) < full_count)
+    ]
     pairs = []
     for row in available.itertuples(index=False):
         pair = (row.criterion, str(row.max_features))
@@ -311,13 +310,24 @@ def run_regularization_sweep(feature_summary):
             depth_label = "unlimited" if params["max_depth"] is None else str(params["max_depth"])
             label = (f"{params['criterion']}__{params['max_features']}__d{depth_label}"
                      f"__leaf{params['min_samples_leaf']}")
-            print(f"{dataset}: CV configuration {candidate_number}/{len(candidates)} — {label}",
+            print(f"{dataset}: CV configuration {candidate_number}/{len(candidates)} - {label}",
                   flush=True)
             rows.extend(run_cv_configuration(dataset, params, X, y, cv, label))
     folds = pd.DataFrame(rows)
     group_keys = ["dataset", "criterion", "max_features", "max_depth",
                   "min_samples_split", "min_samples_leaf", "configuration"]
     summary = aggregate_cv(folds, group_keys)
+    summary, selected = select_configurations(summary)
+    summary.to_csv(TABLES_DIR / "rf_tuning.csv", index=False, float_format="%.10g")
+    folds.to_csv(TABLES_DIR / "rf_tuning_folds.csv", index=False, float_format="%.10g")
+    selected.to_csv(TABLES_DIR / "rf_selected.csv", index=False, float_format="%.10g")
+    plot_regularization(summary)
+    print(selected.to_string(index=False))
+    return summary, selected
+
+
+def select_configurations(summary):
+    """Choose the smallest eligible forest for each dataset using training folds only."""
     selected_parts = []
     annotated = []
     for dataset, part in summary.groupby("dataset", sort=False):
@@ -342,15 +352,33 @@ def run_regularization_sweep(feature_summary):
         selected_parts.append(selected)
 
     summary = pd.concat(annotated, ignore_index=True)
-    summary.to_csv(TABLES_DIR / "rf_tuning.csv", index=False, float_format="%.10g")
-    folds.to_csv(TABLES_DIR / "rf_tuning_folds.csv", index=False, float_format="%.10g")
     selected = pd.DataFrame(selected_parts)[[
         "dataset", "n_estimators", "criterion", "max_depth", "min_samples_split",
         "min_samples_leaf", "max_features", "cv_accuracy", "cv_accuracy_se",
         "cv_macro_f1", "mean_tree_depth", "mean_tree_leaves",
     ]]
-    selected.to_csv(TABLES_DIR / "rf_selected.csv", index=False, float_format="%.10g")
+    return summary, selected
 
+
+def selected_rf_settings():
+    """Require a saved selection consistent with the training-only CV results."""
+    for name in ("rf_selected.csv", "rf_tuning.csv"):
+        if not (TABLES_DIR / name).is_file():
+            raise FileNotFoundError(f"Missing {name}. Run python -m src.rf_experiments first.")
+    selected = pd.read_csv(TABLES_DIR / "rf_selected.csv")
+    tuning = pd.read_csv(TABLES_DIR / "rf_tuning.csv")
+    checked, expected = select_configurations(tuning)
+    if (selected.dataset.tolist() != list(UCI_IDS) or not selected.equals(expected)
+            or not tuning.selected.equals(checked.selected)):
+        raise ValueError("rf_selected.csv does not match the training-only search in rf_tuning.csv.")
+    for row in selected.itertuples(index=False):
+        count = effective_feature_count(row.dataset, row.max_features)
+        if not 0 < count < FEATURE_COUNTS[row.dataset]:
+            raise ValueError(f"{row.dataset}: final RF must randomize over a feature subset.")
+    return {row.dataset: row for row in selected.itertuples(index=False)}
+
+
+def plot_regularization(summary):
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.4), constrained_layout=True)
     for ax, (dataset, part) in zip(axes, summary.groupby("dataset", sort=False)):
         ax.scatter(part.mean_tree_leaves, part.cv_accuracy * 100,
@@ -363,8 +391,6 @@ def run_regularization_sweep(feature_summary):
         ax.grid(alpha=.2)
     fig.savefig(FIGURES_DIR / "rf_overfitting.png", dpi=180)
     plt.close(fig)
-    print(selected.to_string(index=False))
-    return summary, selected
 
 
 def main():

@@ -19,7 +19,7 @@ spambase,14,RF_tree_3,9,321,char_freq_;,2.189499944,0,left (<=),322
 spambase,14,RF_tree_3,10,322,char_freq_!,0.3344999999,0.357,right (>),346
 spambase,14,RF_tree_3,11,346,word_freq_receive,0.4299999923,0,left (<=),347
 spambase,14,RF_tree_3,12,347,word_freq_000,0.04500000179,0.35,right (>),355
-spambase,14,RF_tree_3,13,355,LEAF,,,predict 1.0; node samples=3,
+spambase,14,RF_tree_3,13,355,LEAF,,,predict 1; node samples=3,
 dry_bean,158,DT,0,0,MajorAxisLength,280.7041931,238.1924989,left (<=),1
 dry_bean,158,DT,1,1,ShapeFactor1,0.006813364103,0.007013707,right (>),11
 dry_bean,158,DT,2,11,Perimeter,704.8970032,690.353,left (<=),12
@@ -34,4 +34,4 @@ dry_bean,158,RF_tree_3,4,185,Compactness,0.8676632941,0.87300597,right (>),219
 dry_bean,158,RF_tree_3,5,219,MinorAxisLength,173.3360367,181.6542972,right (>),221
 dry_bean,158,RF_tree_3,6,221,ShapeFactor4,0.998668611,0.999348194,right (>),227
 dry_bean,158,RF_tree_3,7,227,MinorAxisLength,181.4059143,181.6542972,right (>),229
-dry_bean,158,RF_tree_3,8,229,LEAF,,,predict 5.0; node samples=11,
+dry_bean,158,RF_tree_3,8,229,LEAF,,,predict SEKER; node samples=11,

@@ -211,7 +211,7 @@ Hoàng Anh dùng [dt_metrics.csv](outputs/tables/dt_metrics.csv) để ghép v�
 
 ## Random Forest và so sánh hai mô hình
 
-Chạy các bước theo thứ tự sau để tái tạo kết quả cuối. Sweep RF dùng 5 fold trong train và chốt cấu hình trước khi chấm test.
+Từ thư mục gốc, dùng lại dữ liệu, các fold và kết quả Decision Tree ở trên. Nếu đã có các bảng DT trong repository thì không cần chạy lại phần DT để đo thời gian. Chạy lần lượt 6 lệnh dưới đây. Lệnh đầu chọn cấu hình trên 5 fold của tập train. Các bước còn lại sẽ dừng nếu thiếu `rf_selected.csv` hoặc nếu cấu hình khác với kết quả trong `rf_tuning.csv`.
 
 ```bash
 python -m src.rf_experiments
@@ -222,11 +222,15 @@ python -m src.rf_timing
 python -m src.model_comparison
 ```
 
-Hai notebook trình bày kết quả và thí nghiệm: [Random Forest](notebooks/03_random_forest.ipynb) và [so sánh mô hình](notebooks/04_model_comparison.ipynb). Phần báo cáo tiếng Anh của Nguyễn Hoàng Anh ở [report/rf_and_comparison.md](report/rf_and_comparison.md).
+Mở [notebook Random Forest](notebooks/03_random_forest.ipynb) và [notebook so sánh](notebooks/04_model_comparison.ipynb) từ thư mục gốc hoặc `notebooks/`. Hai notebook đọc bảng và hình đã lưu, không tự huấn luyện lại. Phần [báo cáo của Nguyễn Hoàng Anh](report/rf_and_comparison.md) giải thích thêm từng thí nghiệm.
 
-Với cấu hình cuối, RF giảm lỗi từ 81 xuống 42 trên Spambase và từ 232 xuống 203 trên Dry Bean. Accuracy test lần lượt là 95,44% và 92,55%. RF có khoảng cách train/test lớn hơn DT trên cả hai bộ và tốn thời gian hơn trong các median sáu lượt đo.
+Ở Spambase, RF bỏ sót 27 email spam, trong khi DT bỏ sót 59. Tổng số lỗi giảm từ 81 xuống 42 và accuracy của RF đạt 95,44%. Với Dry Bean, số lỗi giảm từ 232 xuống 203, tương ứng accuracy 92,54% và error rate 7,46% cho RF. Riêng chiều nhầm SIRA thành DERMASON vẫn có 65 hạt ở cả hai mô hình.
 
-Các kết quả chính: [bảng 4 mô hình](outputs/tables/model_comparison.csv), [metric deltas](outputs/tables/dt_rf_metric_deltas.csv), [lỗi theo từng dòng](outputs/tables/model_error_comparison.csv), [timing median](outputs/tables/model_timing_summary.csv), [ma trận nhầm lẫn](outputs/tables/rf_confusion.csv), [vote margin và trường hợp đại diện](outputs/tables/rf_vote_margin_summary.csv), [feature importance](outputs/tables/rf_importance.csv).
+Bản Gini ban đầu đã được chấm trên cùng tập test. Phần chọn cấu hình cuối dùng điểm validation trong tập train. Khi đọc [bảng so sánh](outputs/tables/model_comparison.csv), hai cột CV là trung bình của 5 fold cho cả DT và RF. Độ sâu và số lá lấy từ các cây học trên toàn bộ train. Cột `max_depth` ghi giới hạn đã đặt, còn `mean_tree_depth` là độ sâu thực tế trung bình.
+
+Trong [thí nghiệm thay đổi số cây](outputs/tables/rf_n_estimators.csv), thời gian dự đoán là trung bình trên 5 fold. Để [so tốc độ DT với RF](outputs/tables/model_timing_summary.csv), mình dùng trung vị của 6 lượt đo trên cùng máy sau một lượt chạy thử. Bảng đo riêng này không ghi đè thời gian gốc trong `dt_metrics.csv`.
+
+[Đối chiếu từng mẫu](outputs/tables/dt_rf_paired_predictions.csv) · [Tổng hợp lỗi](outputs/tables/model_error_comparison.csv) · [Ma trận nhầm lẫn](outputs/tables/rf_confusion.csv) · [Chênh lệch phiếu](outputs/tables/rf_vote_margin_summary.csv) · [Mức độ quan trọng của đặc trưng](outputs/tables/rf_importance.csv)
 
 ## Đọc cây và phân tích lỗi trên tập test
 
